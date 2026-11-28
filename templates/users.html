@@ -432,6 +432,80 @@ body:not(.light-theme) .action-menu-divider {
     background: rgba(0, 0, 0, 0.015);
 }
 
+.th-select, .td-select {
+    width: 38px !important;
+    padding-left: 14px !important;
+    padding-right: 6px !important;
+    text-align: center;
+}
+
+.user-checkbox {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--primary, #0284c7);
+    border-radius: 4px;
+    vertical-align: middle;
+}
+
+.users-table tr.selected {
+    background: rgba(14, 165, 233, 0.07) !important;
+}
+
+/* Floating Bulk Action Bar */
+.users-bulk-bar {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 20px;
+    border-radius: 12px;
+    background: #0f172a;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(14, 165, 233, 0.25);
+    animation: bulkBarSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bulkBarSlideUp {
+    from { opacity: 0; transform: translate(-50%, 20px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.users-bulk-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.users-bulk-badge {
+    background: rgba(14, 165, 233, 0.22);
+    color: #38bdf8;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.users-bulk-divider {
+    color: rgba(255, 255, 255, 0.2);
+}
+
+.users-bulk-info {
+    font-size: 0.82rem;
+    color: #94a3b8;
+}
+
+.users-bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 /* User cell */
 .user-cell {
     display: flex;
@@ -1043,6 +1117,9 @@ body:not(.light-theme) .action-menu-divider {
             <table class="users-table">
                 <thead>
                     <tr>
+                        <th class="th-select">
+                            <input type="checkbox" id="user-select-all" class="user-checkbox" aria-label="Select all users" onchange="toggleSelectAllUsers(this)">
+                        </th>
                         <th>User</th>
                         <th>Role</th>
                         <th>Plan</th>
@@ -1055,6 +1132,7 @@ body:not(.light-theme) .action-menu-divider {
                 <tbody id="users-skeleton-tbody" style="display: none;">
                     {% for _ in range(5) %}
                     <tr class="skeleton-row">
+                        <td class="td-select"><div class="skeleton-box" style="width:16px;height:16px;border-radius:4px;margin:0 auto;"></div></td>
                         <td>
                             <div style="display:flex;align-items:center;gap:12px;">
                                 <div class="skeleton-box" style="width:36px;height:36px;border-radius:50%;flex-shrink:0;"></div>
@@ -1086,6 +1164,9 @@ body:not(.light-theme) .action-menu-divider {
                         data-campaigns="{{ u.campaigns_count or 0 }}"
                         data-created="{{ u.created_at.timestamp() if u.created_at else 0 }}"
                         data-last-login="{{ u.last_login_at.timestamp() if u.last_login_at else 0 }}">
+                        <td class="td-select" onclick="event.stopPropagation()">
+                            <input type="checkbox" class="user-row-cb user-checkbox" value="{{ u.id }}" data-email="{{ u.email }}" data-name="{{ u.name }}" onchange="handleUserRowSelect(this)" aria-label="Select {{ u.name|escape }}">
+                        </td>
                         <td data-label="User">
                             <div class="user-cell">
                                 <div class="user-avatar">
@@ -1235,6 +1316,29 @@ body:not(.light-theme) .action-menu-divider {
                     Next <i class="ti ti-chevron-right"></i>
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- Floating Bulk Action Bar (Slides up when >= 1 user selected) -->
+    <div id="users-bulk-bar" class="users-bulk-bar" style="display: none;">
+        <div class="users-bulk-left">
+            <span class="users-bulk-badge"><strong id="bulk-selected-count">0</strong> selected</span>
+            <span class="users-bulk-divider">|</span>
+            <span class="users-bulk-info">Bulk Actions</span>
+        </div>
+        <div class="users-bulk-actions">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="exportSelectedUsersCSV()" title="Export selected users to CSV">
+                <i class="ti ti-download"></i> <span>Export CSV</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-warning" onclick="bulkToggleDisableUsers()" title="Disable or enable selected users">
+                <i class="ti ti-lock"></i> <span>Disable</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="bulkDeleteSelectedUsers()" title="Permanently delete selected users">
+                <i class="ti ti-trash"></i> <span>Delete</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-tertiary" onclick="clearUserSelection()" title="Clear selection">
+                <span>Cancel</span>
+            </button>
         </div>
     </div>
 </div>
@@ -2070,6 +2174,179 @@ function confirmDeleteUser(userId, userName) {
             postAction(`/delete-user/${userId}`, {}, (data) => {
                 showToastMessage(data.message || 'User deleted successfully.', 'success');
                 setTimeout(() => window.location.reload(), 800);
+            });
+        }
+    );
+}
+
+// ==========================================
+// BULK ACTIONS & MULTISELECT
+// ==========================================
+function toggleSelectAllUsers(master) {
+    const isChecked = master.checked;
+    const visibleRows = Array.from(document.querySelectorAll('#users-tbody tr.user-row-item'))
+        .filter(r => r.style.display !== 'none');
+
+    visibleRows.forEach(row => {
+        const cb = row.querySelector('.user-row-cb');
+        if (cb) {
+            cb.checked = isChecked;
+            row.classList.toggle('selected', isChecked);
+        }
+    });
+    updateBulkActionBar();
+}
+
+function handleUserRowSelect(cb) {
+    const row = cb.closest('tr');
+    if (row) {
+        row.classList.toggle('selected', cb.checked);
+    }
+    const allVisibleCbs = Array.from(document.querySelectorAll('#users-tbody tr.user-row-item'))
+        .filter(r => r.style.display !== 'none')
+        .map(r => r.querySelector('.user-row-cb'))
+        .filter(Boolean);
+
+    const checkedCount = allVisibleCbs.filter(c => c.checked).length;
+    const master = document.getElementById('user-select-all');
+    if (master) {
+        master.checked = allVisibleCbs.length > 0 && checkedCount === allVisibleCbs.length;
+        master.indeterminate = checkedCount > 0 && checkedCount < allVisibleCbs.length;
+    }
+    updateBulkActionBar();
+}
+
+function getSelectedUserIds() {
+    return Array.from(document.querySelectorAll('#users-tbody .user-row-cb:checked'))
+        .map(cb => parseInt(cb.value, 10))
+        .filter(id => !isNaN(id));
+}
+
+function updateBulkActionBar() {
+    const selectedIds = getSelectedUserIds();
+    const bar = document.getElementById('users-bulk-bar');
+    const countEl = document.getElementById('bulk-selected-count');
+
+    if (bar && countEl) {
+        countEl.textContent = selectedIds.length.toString();
+        bar.style.display = selectedIds.length > 0 ? 'flex' : 'none';
+    }
+}
+
+function clearUserSelection() {
+    document.querySelectorAll('#users-tbody .user-row-cb').forEach(cb => {
+        cb.checked = false;
+        cb.closest('tr')?.classList.remove('selected');
+    });
+    const master = document.getElementById('user-select-all');
+    if (master) {
+        master.checked = false;
+        master.indeterminate = false;
+    }
+    updateBulkActionBar();
+}
+
+function exportSelectedUsersCSV() {
+    const selectedRows = Array.from(document.querySelectorAll('#users-tbody tr.user-row-item'))
+        .filter(r => r.querySelector('.user-row-cb:checked'));
+
+    if (selectedRows.length === 0) {
+        showToastMessage('Select at least one user to export.', 'error');
+        return;
+    }
+
+    const headers = ['ID', 'Name', 'Email', 'Company Domain', 'Role', 'Plan', 'Status', 'Campaigns'];
+    const csvLines = [headers.join(',')];
+
+    selectedRows.forEach(r => {
+        const id = r.getAttribute('data-id') || '';
+        const name = (r.querySelector('.user-meta-name')?.textContent || '').trim().replace(/"/g, '""');
+        const email = (r.getAttribute('data-email') || '').trim().replace(/"/g, '""');
+        const domain = (r.getAttribute('data-domain') || '').trim().replace(/"/g, '""');
+        const role = r.getAttribute('data-role') || '';
+        const plan = r.getAttribute('data-plan') || '';
+        const status = r.getAttribute('data-status') || '';
+        const campaigns = r.getAttribute('data-campaigns') || '0';
+
+        csvLines.push(`"${id}","${name}","${email}","${domain}","${role}","${plan}","${status}","${campaigns}"`);
+    });
+
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `phishsim_users_export_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToastMessage(`Exported ${selectedRows.length} user(s) to CSV.`, 'success');
+}
+
+function bulkToggleDisableUsers() {
+    const selectedIds = getSelectedUserIds();
+    if (selectedIds.length === 0) return;
+
+    openConfirmModal(
+        'Disable Selected Users?',
+        `Disable login and simulation access for ${selectedIds.length} selected user account(s)?`,
+        'Disable Selected',
+        '#d97706',
+        () => {
+            fetch('/api/admin/users/bulk-action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken()
+                },
+                body: JSON.stringify({ action: 'disable', user_ids: selectedIds })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showToastMessage(data.message || 'Selected users disabled.', 'success');
+                    setTimeout(() => window.location.reload(), 800);
+                } else {
+                    showToastMessage(data.error || 'Failed to update users.', 'error');
+                }
+            })
+            .catch(err => {
+                showToastMessage('Network error processing request.', 'error');
+            });
+        }
+    );
+}
+
+function bulkDeleteSelectedUsers() {
+    const selectedIds = getSelectedUserIds();
+    if (selectedIds.length === 0) return;
+
+    openConfirmModal(
+        'Permanently Delete Selected Users?',
+        `Are you sure you want to delete ${selectedIds.length} user account(s)? Historical records will be archived. This cannot be undone.`,
+        'Delete Selected',
+        '#dc2626',
+        () => {
+            fetch('/api/admin/users/bulk-action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken()
+                },
+                body: JSON.stringify({ action: 'delete', user_ids: selectedIds })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showToastMessage(data.message || 'Selected users deleted.', 'success');
+                    setTimeout(() => window.location.reload(), 800);
+                } else {
+                    showToastMessage(data.error || 'Failed to delete users.', 'error');
+                }
+            })
+            .catch(err => {
+                showToastMessage('Network error processing request.', 'error');
             });
         }
     );

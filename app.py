@@ -4671,6 +4671,78 @@ def delete_user(user_id):
     return redirect(url_for("manage_users"))
 
 
+@app.route("/api/admin/users/bulk-action", methods=["POST"])
+@admin_required
+def bulk_user_action():
+    """Bulk action endpoint for administrator user table: delete, disable, enable."""
+    data = request.get_json(silent=True) or {}
+    action = data.get("action")
+    raw_ids = data.get("user_ids", [])
+
+    if not action or not raw_ids or not isinstance(raw_ids, list):
+        return jsonify({"success": False, "error": "Invalid request parameters."}), 400
+
+    try:
+        user_ids = [int(uid) for uid in raw_ids if str(uid).isdigit()]
+    except Exception:
+        return jsonify({"success": False, "error": "Invalid user IDs provided."}), 400
+
+    if not user_ids:
+        return jsonify({"success": False, "error": "No valid user IDs specified."}), 400
+
+    current_id = session.get("user_id")
+    target_ids = [uid for uid in user_ids if uid != current_id]
+
+    if not target_ids:
+        return jsonify({"success": False, "error": "Cannot perform bulk actions on your own active session account."}), 400
+
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+    try:
+        if action == "delete":
+            format_strings = ','.join(['%s'] * len(target_ids))
+            cursor.execute(f"SELECT id, role, email, name FROM users WHERE id IN ({format_strings})", tuple(target_ids))
+            targets = cursor.fetchall()
+            if not targets:
+                return jsonify({"success": False, "error": "No matching users found."}), 404
+
+            admin_targets = [t for t in targets if t.get("role") == "admin"]
+            if admin_targets:
+                cursor.execute("SELECT COUNT(*) AS total_admins FROM users WHERE role = 'admin'")
+                total_admins = cursor.fetchone()["total_admins"]
+                if total_admins - len(admin_targets) < 1:
+                    return jsonify({"success": False, "error": "Cannot delete all administrator accounts. At least one admin must remain."}), 400
+
+            deletable_ids = [t["id"] for t in targets]
+            del_fmt = ','.join(['%s'] * len(deletable_ids))
+            cursor.execute(f"DELETE FROM users WHERE id IN ({del_fmt})", tuple(deletable_ids))
+            db.commit()
+
+            record_audit_event(current_id, f"Bulk deleted {len(deletable_ids)} users: {[t['email'] for t in targets]}")
+            return jsonify({"success": True, "count": len(deletable_ids), "message": f"Successfully deleted {len(deletable_ids)} user(s)."})
+
+        elif action in ("disable", "enable"):
+            new_val = 1 if action == "disable" else 0
+            fmt = ','.join(['%s'] * len(target_ids))
+            params = [new_val] + target_ids
+            cursor.execute(f"UPDATE users SET is_disabled = %s WHERE id IN ({fmt})", tuple(params))
+            db.commit()
+
+            status_str = "disabled" if new_val == 1 else "enabled"
+            record_audit_event(current_id, f"Bulk {status_str} {len(target_ids)} users: {target_ids}")
+            return jsonify({"success": True, "count": len(target_ids), "message": f"Successfully {status_str} {len(target_ids)} user(s)."})
+
+        else:
+            return jsonify({"success": False, "error": f"Unknown action '{action}'."}), 400
+
+    except Exception as e:
+        print(f"Error in bulk_user_action: {e}")
+        return jsonify({"success": False, "error": f"Database operation failed: {str(e)}"}), 500
+    finally:
+        cursor.close()
+        db.close()
+
+
 @app.route("/api/admin/user/<int:user_id>/details", methods=["GET"])
 @admin_required
 def get_user_details(user_id):

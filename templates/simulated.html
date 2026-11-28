@@ -318,6 +318,67 @@ body.light-theme #warning-card-container h2 {
                 </span>
             </div>
         </div>
+
+        <!-- Two Column Interactive Awareness Layout -->
+        <div style="display: grid; grid-template-columns: 1.25fr 1fr; gap: 2rem; margin-bottom: 3rem;">
+            
+            <!-- Left column: Interactive Email Hotspots -->
+            <div>
+                <h3 style="font-family: var(--font-sans); color: var(--text-primary, #ffffff); font-size: 1.2rem; margin: 0 0 1rem 0; font-weight: 700;">
+                    <i class="ti ti-mail-search" style="color: var(--primary, #0ea5e9); margin-right: 6px;"></i> Interactive Email Inspection
+                </h3>
+                <div class="mock-email-client" style="background: var(--bg-surface, #0f172a); border: 1px solid var(--border-default, rgba(255,255,255,0.08)); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+                    
+                    <!-- Email Client Header -->
+                    <div style="padding: 1.2rem 1.5rem; background: var(--bg-elevated, #1e293b); border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,0.06)); display: flex; flex-direction: column; gap: 8px;">
+                        
+                        <!-- Hotspot 1 -->
+                        <div style="font-size: 0.9rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span><strong>From:</strong> {{ sender_name or 'System Security' }} &lt;{{ sender_actual_domain or 'noreply@security-update-notice.com' }}&gt;</span>
+                            <span class="cyber-tooltip-wrap">
+                                <span class="tooltip-icon hotspot-dot" style="background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #ef4444; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; width: 18px; height: 18px; font-size: 0.65rem; font-weight: bold; animation: pulseHotspot 1.6s infinite ease-in-out;">!</span>
+                                <span class="cyber-tooltip-content" style="top: 25px; width: 280px; font-weight: normal; left: 0; right: auto; text-transform: none;">
+                                    <strong>🚩 Sender Domain Mismatch:</strong> Watch the address closely! Phishing attackers mimic coworkers or executives using external accounts or lookalike domains.
+                                </span>
+                            </span>
+                        </div>
+                        
+                        <!-- Hotspot 2 -->
+                        <div style="font-size: 0.9rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span><strong>Subject:</strong> {{ subject or 'Critical Account Update Required' }}</span>
+                            <span class="cyber-tooltip-wrap">
+                                <span class="tooltip-icon hotspot-dot" style="background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #ef4444; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; width: 18px; height: 18px; font-size: 0.65rem; font-weight: bold; animation: pulseHotspot 1.6s infinite ease-in-out; animation-delay: 0.4s;">!</span>
+                                <span class="cyber-tooltip-content" style="top: 25px; width: 280px; font-weight: normal; left: 0; right: auto; text-transform: none;">
+                                    <strong>⚠️ High Urgency Subject:</strong> Notice the coercive language. Phrases like "Immediate review" or "Security warning" are engineered to induce panic, prompting quick actions without verification.
+                                </span>
+                            </span>
+                        </div>
+                        
+                        <div style="font-size: 0.85rem; color: var(--text-muted, #94a3b8);">
+                            <strong>To:</strong> {{ recipient_email or 'employee@company.com' }}
+                        </div>
+                    </div>
+                    
+                    <!-- Body with Hotspot 3 -->
+                    <div style="padding: 2rem; background: var(--bg-surface, #0f172a); border-radius: 0 0 12px 12px; line-height: 1.6; color: var(--text-primary, #ffffff); position: relative;">
+                        <div class="email-body-content" style="font-family: Arial, sans-serif; font-size: 0.95rem; color: var(--text-secondary, #cbd5e1); border: 1px dashed var(--border-subtle, rgba(255,255,255,0.08)); padding: 1.2rem; border-radius: 8px; background: rgba(0,0,0,0.15);">
+                            {{ body_html | safe }}
+                        </div>
+                        
+                        <!-- Hotspot 3 -->
+                        <div style="margin-top: 1.8rem; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border-subtle, rgba(255,255,255,0.06)); padding-top: 1.2rem;">
+                            <span style="font-size: 0.82rem; font-family: var(--font-mono); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08); padding: 4px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px;">
+                                <i class="ti ti-link"></i> Action Link / Button
+                            </span>
+                            <span class="cyber-tooltip-wrap">
+                                <span class="tooltip-icon hotspot-dot" style="background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #ef4444; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; width: 18px; height: 18px; font-size: 0.65rem; font-weight: bold; animation: pulseHotspot 1.6s infinite ease-in-out; animation-delay: 0.8s;">!</span>
+                                <span class="cyber-tooltip-content" style="bottom: 25px; top: auto; width: 280px; font-weight: normal; left: 0; right: auto; text-transform: none;">
+                                    <strong>🛑 Unverified Hyperlinks:</strong> Clicking links inside unexpected emails usually forwards targets to credential harvesting portals. Always verify URLs by hovering to preview the link path first.
+                                </span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Right column: Cards -->

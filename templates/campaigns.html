@@ -207,9 +207,12 @@
                                 </td>
                                 <td class="mono-data" data-label="Date">{{ (c.created_at ~ '')[:10] if c.created_at else '—' }}</td>
                                 <td class="td-action" data-label="Action">
-                                    <div class="camp-actions-dropdown">
+                                    <div class="camp-actions-dropdown" style="display: flex; gap: 6px; justify-content: flex-end;">
                                         <a href="/campaign-report/{{ c.id }}" class="btn btn-sm btn-secondary" title="View details & report">
                                             <span>Report</span>
+                                        </a>
+                                        <a href="/campaign-emails/{{ c.id }}" class="btn btn-sm btn-tertiary" title="Open safe mailbox & email preview">
+                                            <span>Preview</span>
                                         </a>
                                     </div>
                                 </td>
@@ -300,10 +303,15 @@
                         <!-- Footer: Date & Report Action -->
                         <div class="grid-card-bottom">
                             <span class="grid-card-date mono-data">{{ (c.created_at ~ '')[:10] if c.created_at else '—' }}</span>
-                            <a href="/campaign-report/{{ c.id }}" class="btn btn-sm btn-secondary">
-                                <span>Report</span>
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5l7 7-7 7"></path></svg>
-                            </a>
+                            <div style="display: flex; gap: 6px; align-items: center;">
+                                <a href="/campaign-report/{{ c.id }}" class="btn btn-sm btn-secondary" title="View details & report">
+                                    <span>Report</span>
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5l7 7-7 7"></path></svg>
+                                </a>
+                                <a href="/campaign-emails/{{ c.id }}" class="btn btn-sm btn-tertiary" title="Open safe mailbox & email preview">
+                                    <span>Preview</span>
+                                </a>
+                            </div>
                         </div>
                     </div>
                     {% endfor %}
