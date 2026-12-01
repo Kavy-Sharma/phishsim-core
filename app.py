@@ -1738,6 +1738,96 @@ def home():
     return render_template("home.html", latest_simulation_time=latest_time_str, public_stats=stats_dict)
 
 
+def build_corporate_email_html(body_html: str, tracking_id: str, target_company_name: str, base_url: str | None = None, is_preview: bool = False) -> str:
+    """Wrap raw phishing body HTML in a realistic corporate email shell with tracking and report links."""
+    resolved_base = (base_url or os.getenv("APP_BASE_URL", "http://127.0.0.1:5050")).rstrip("/")
+    tracking_url = f"{resolved_base}/click/{tracking_id}"
+    pixel_url = f"{resolved_base}/pixel/{tracking_id}.png"
+    report_url = f"{resolved_base}/report/{tracking_id}"
+
+    body_replaced = replace_all_links_with_tracking(body_html or "", tracking_url)
+    report_button_html = f"""
+    <br><br>
+    <div style="font-family:Arial,sans-serif;text-align:center;margin-top:30px;padding:20px;
+                border-top:1px solid #e0e0e0;background-color:#f9f9f9;border-radius:8px;">
+        <p style="font-size:13px;color:#555;margin-bottom:12px;">
+            If you suspect this email is a phishing attempt, please report it immediately.</p>
+        <a href="{report_url}"
+           style="background-color:#dc3545;color:white;padding:10px 20px;text-decoration:none;
+                  border-radius:4px;font-weight:bold;font-size:14px;display:inline-block;">
+            Report Suspicious Email</a>
+    </div>"""
+
+    if is_preview:
+        body_replaced = body_replaced.replace("<a ", "<a target='_blank' ")
+        report_button_html = report_button_html.replace('href="', 'target="_blank" href="')
+
+    email_body_content = body_replaced + report_button_html
+    email_body_base = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin:0;padding:0;background:#f5f5f5;font-family:Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:20px 0;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:4px;box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e0e0e0;">
+          <tr>
+            <td style="background:#1a1a2e;padding:20px 32px;border-top-left-radius:4px;border-top-right-radius:4px;">
+              <span style="color:#ffffff;font-size:16px;font-weight:bold;">{target_company_name}</span>
+              <span style="color:rgba(255,255,255,0.5);font-size:12px;float:right;margin-top:4px;">Security Notification</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;color:#333333;font-size:14px;line-height:1.6;">
+              {email_body_content}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 32px;border-top:1px solid #eee;background:#fafafa;border-bottom-left-radius:4px;border-bottom-right-radius:4px;">
+              <p style="margin:0;font-size:11px;color:#999;line-height:1.4;">
+                This message was sent by {target_company_name} IT Systems.
+                If you believe you received this in error, please contact your IT helpdesk.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+<img src="{pixel_url}" width="1" height="1" style="display:none;" />"""
+    return add_tracking_pixel(email_body_base, tracking_id)
+
+
+def build_realistic_demo_email(emp_name: str, emp_email: str, dept: str, title: str, scenario: str, tracking_id: str, company_name: str = "Demo Corp") -> dict:
+    """Build a realistic, personalized simulation email payload for seeded/demo campaigns."""
+    from ai_engine.email_gen import fallback_email
+    profile = {
+        "name": emp_name,
+        "email": emp_email,
+        "department": dept,
+        "title": title,
+        "company_name": "demo-corp.com",
+    }
+    gen = fallback_email(profile, scenario)
+    wrapped_html = build_corporate_email_html(
+        gen.get("body_html", ""),
+        tracking_id,
+        company_name,
+        is_preview=True,
+    )
+    return {
+        "subject": gen.get("subject") or "Action Required: Security Verification",
+        "sender_name": gen.get("sender_name") or "IT Security Helpdesk",
+        "body_html": wrapped_html,
+        "educational_breakdown": gen.get("educational_breakdown") or "Simulated phishing awareness training message.",
+    }
+
+
 @app.route("/demo-login")
 def demo_login():
     """Instantly creates a populated demo account and logs the user in."""
@@ -1900,10 +1990,27 @@ def demo_login():
 
             if spec["status"] in ("launched", "completed"):
                 trk_id = str(uuid.uuid4())
+                demo_mail = build_realistic_demo_email(
+                    emp_name=name,
+                    emp_email=email,
+                    dept=dept,
+                    title=title,
+                    scenario=spec["scenario"],
+                    tracking_id=trk_id,
+                    company_name="Demo Corp",
+                )
                 cursor.execute("""
                     INSERT INTO emails_sent (campaign_id, tracking_id, recipient_email, status, educational_breakdown, subject, sender_name, body_html)
-                    VALUES (%s, %s, %s, 'previewed', 'This is a simulation testing email.', 'Simulation Subject', 'PhishSim', 'Mock Body')
-                """, (camp_id, trk_id, email))
+                    VALUES (%s, %s, %s, 'previewed', %s, %s, %s, %s)
+                """, (
+                    camp_id,
+                    trk_id,
+                    email,
+                    demo_mail["educational_breakdown"],
+                    demo_mail["subject"],
+                    demo_mail["sender_name"],
+                    demo_mail["body_html"],
+                ))
 
                 target_events = spec["events"].get(target_name, [])
                 for evt in target_events:
@@ -7311,13 +7418,17 @@ def process_campaign_background(campaign_id):
             targetCompanyName = targetCompanyName.split('.')[0].capitalize()
             
         senderDisplayNames = {
-            'it_alert':       'IT Security Team',
-            'hr_update':      'HR Operations',
-            'executive':      f"{targetCompanyName} Executive Office",
-            'finance':        'Finance Department',
-            'credential':     f"{targetCompanyName} Account Security",
-            'ceo':            f"{targetCompanyName} Leadership",
-            'custom':         campaign.get("custom_sender_name") or 'Security Team'
+            'it_alert':                 'IT Security Helpdesk',
+            'it_reset':                 'IT Identity & Access Team',
+            'hr_update':                'HR Benefits & Payroll',
+            'executive':                f"{targetCompanyName} Executive Office",
+            'ceo_fraud':                f"{targetCompanyName} Executive Office",
+            'authority_impersonation':  f"{targetCompanyName} Executive Office",
+            'finance':                  'Accounts Payable Services',
+            'invoice':                  'Accounts Payable Services',
+            'credential':               f"{targetCompanyName} Account Security",
+            'ceo':                      f"{targetCompanyName} Leadership",
+            'custom':                   campaign.get("custom_sender_name") or 'Security Team'
         }
         displayName = senderDisplayNames.get(campaign["scenario_type"], 'IT Security Team')
         reply_to_val = f"noreply@{campaign.get('company_domain', 'company.com')}"
@@ -7378,80 +7489,14 @@ def process_campaign_background(campaign_id):
             # Preview mode: skip actual sending, but inject tracking URLs and store complete body
             # so in-app viewer shows the full email with working report button and click links
             base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
-            tracking_url = f"{base_url}/click/{tracking_id}"
-            pixel_url    = f"{base_url}/pixel/{tracking_id}.png"
-            report_url   = f"{base_url}/report/{tracking_id}"
-
-            # Replace TRACKING_LINK and all generated anchor href values with tracking_url
-            body_replaced = replace_all_links_with_tracking(email_data["body_html"], tracking_url)
-            
-            report_button_html = f"""
-    <br><br>
-    <div style="font-family:Arial,sans-serif;text-align:center;margin-top:30px;padding:20px;
-                border-top:1px solid #e0e0e0;background-color:#f9f9f9;border-radius:8px;">
-        <p style="font-size:13px;color:#555;margin-bottom:12px;">
-            If you suspect this email is a phishing attempt, please report it immediately.</p>
-        <a href="{report_url}"
-           style="background-color:#dc3545;color:white;padding:10px 20px;text-decoration:none;
-                  border-radius:4px;font-weight:bold;font-size:14px;display:inline-block;">
-            Report Suspicious Email</a>
-    </div>"""
-            
             is_preview = campaign.get("delivery_mode") == "preview"
-            if is_preview:
-                # In preview mode, add target='_blank' so that links clicked in preview iframe open in a new tab
-                body_replaced = body_replaced.replace("<a ", "<a target='_blank' ")
-                report_button_html = report_button_html.replace('href="', 'target="_blank" href="')
-                
-            email_body_content = body_replaced + report_button_html
-            
-            # Wrap in corporate HTML structure to avoid spam filtering
-            email_body_base = f"""<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="margin:0;padding:0;background:#f5f5f5;font-family:Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:20px 0;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:4px;box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e0e0e0;">
-          
-          <!-- Header bar — matches the spoofed company style -->
-          <tr>
-            <td style="background:#1a1a2e;padding:20px 32px;border-top-left-radius:4px;border-top-right-radius:4px;">
-              <span style="color:#ffffff;font-size:16px;font-weight:bold;">{targetCompanyName}</span>
-              <span style="color:rgba(255,255,255,0.5);font-size:12px;float:right;margin-top:4px;">Security Notification</span>
-            </td>
-          </tr>
-          
-          <!-- Body -->
-          <tr>
-            <td style="padding:32px;color:#333333;font-size:14px;line-height:1.6;">
-              {email_body_content}
-            </td>
-          </tr>
-          
-          <!-- Footer -->
-          <tr>
-            <td style="padding:20px 32px;border-top:1px solid #eee;background:#fafafa;border-bottom-left-radius:4px;border-bottom-right-radius:4px;">
-              <p style="margin:0;font-size:11px;color:#999;line-height:1.4;">
-                This message was sent by {targetCompanyName} IT Systems. 
-                If you believe you received this in error, please contact your IT helpdesk.
-              </p>
-            </td>
-          </tr>
-          
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-<img src="{pixel_url}" width="1" height="1" style="display:none;" />"""
-
-            email_data["body_html"] = add_tracking_pixel(email_body_base, tracking_id)
+            email_data["body_html"] = build_corporate_email_html(
+                email_data["body_html"],
+                tracking_id,
+                targetCompanyName,
+                base_url=base_url,
+                is_preview=is_preview,
+            )
 
             if is_preview:
                 result = {"success": True, "error": None}

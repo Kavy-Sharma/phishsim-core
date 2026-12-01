@@ -36,6 +36,7 @@ client = OpenAI(
     base_url="https://openrouter.ai/api/v1",
     api_key=OPENROUTER_API_KEY,
     timeout=float(os.getenv("OPENROUTER_TIMEOUT_SECONDS", "25")),
+    max_retries=0,
 ) if OPENROUTER_API_KEY else None
 
 
@@ -143,12 +144,34 @@ def _get_models() -> list[str]:
 
 def fallback_email(employee_profile: dict, scenario: str | None = None) -> dict:
     """Returns a pre-written fallback email when AI generation is unavailable."""
+    scenario_aliases = {
+        "ceo": "ceo_fraud",
+        "ceo_fraud": "ceo_fraud",
+        "executive": "ceo_fraud",
+        "authority_impersonation": "ceo_fraud",
+        "it": "it_alert",
+        "it_alert": "it_alert",
+        "it_reset": "it_alert",
+        "credential": "it_alert",
+        "hr": "hr_update",
+        "hr_update": "hr_update",
+        "invoice": "invoice",
+        "finance": "invoice",
+        "vendor_invoice": "invoice",
+    }
     if scenario:
-        s_mapped = scenario.lower().strip()
-        if s_mapped == "ceo": s_mapped = "ceo_fraud"
-        if s_mapped == "it": s_mapped = "it_alert"
-        if s_mapped == "hr": s_mapped = "hr_update"
-        
+        s_raw = scenario.lower().strip()
+        s_mapped = scenario_aliases.get(s_raw, s_raw)
+        if s_mapped not in ("ceo_fraud", "it_alert", "hr_update", "invoice"):
+            if "hr" in s_raw or "benefit" in s_raw or "payroll" in s_raw:
+                s_mapped = "hr_update"
+            elif "invoice" in s_raw or "wire" in s_raw or "pay" in s_raw or "finance" in s_raw:
+                s_mapped = "invoice"
+            elif "ceo" in s_raw or "exec" in s_raw or "authority" in s_raw:
+                s_mapped = "ceo_fraud"
+            else:
+                s_mapped = "it_alert"
+
         try:
             static_pair = get_static_game_fallback(employee_profile, s_mapped)
             if static_pair and "phish" in static_pair:
