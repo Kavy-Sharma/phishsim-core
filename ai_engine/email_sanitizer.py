@@ -274,6 +274,7 @@ def build_sandboxed_email_srcdoc(body_fragment_html: str, show_red_flags: bool =
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<base target="_blank">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src http: https: data:; font-src 'self' data:;">
 <style>
   *, *::before, *::after {{ box-sizing: border-box; }}

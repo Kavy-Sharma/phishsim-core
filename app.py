@@ -715,8 +715,16 @@ def add_security_headers(response):
         response.headers["Expires"] = "0"
     return response
 
+def get_active_base_url() -> str:
+    """Return active request origin inside HTTP handlers, or APP_BASE_URL outside request context."""
+    from flask import has_request_context
+    if has_request_context() and request.url_root:
+        return request.url_root.rstrip("/")
+    return os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+
+
 def send_verification_email(to_email, token):
-    base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+    base_url = get_active_base_url()
     verify_url = f"{base_url}/verify-email/{token}"
     body_html = f"<p>Welcome to PhishSim AI.</p><p>Verify your account before creating campaigns:</p><p><a href='{verify_url}'>Verify email</a></p>"
 
@@ -3961,7 +3969,7 @@ def verify_identity():
         session["verification_otp"] = otp
         session["verification_otp_expires"] = time.time() + 600
         
-        base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+        base_url = get_active_base_url()
         verify_url = f"{base_url}/verify-email/{token}"
         
         body_html = f"""
@@ -7488,7 +7496,7 @@ def process_campaign_background(campaign_id):
 
             # Preview mode: skip actual sending, but inject tracking URLs and store complete body
             # so in-app viewer shows the full email with working report button and click links
-            base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+            base_url = get_active_base_url()
             is_preview = campaign.get("delivery_mode") == "preview"
             email_data["body_html"] = build_corporate_email_html(
                 email_data["body_html"],
@@ -7691,7 +7699,7 @@ def debug_email():
 
 # ==========================================
 def add_tracking_pixel(email_html, tracking_token):
-    base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+    base_url = get_active_base_url()
     pixel_url = f"{base_url}/track/open/{tracking_token}"
     pixel = f'<img src="{pixel_url}" width="1" height="1" style="display:none;width:1px;height:1px;border:0;" alt="" />'
     
@@ -7937,7 +7945,7 @@ def track_click(tracking_id):
         cursor.execute("SELECT refresher_sent_at, recipient_email FROM emails_sent WHERE tracking_id = %s", (tracking_id,))
         row = cursor.fetchone()
         if row and row["refresher_sent_at"] is None:
-            base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+            base_url = get_active_base_url()
             email = row["recipient_email"]
             refresher_url = f"{base_url}/simulated?id={tracking_id}"
             
@@ -8833,7 +8841,7 @@ def api_campaign_remediation_action(campaign_id, action_key):
                 WHERE es.campaign_id = %s AND ev.event_type = 'click' AND es.refresher_sent_at IS NULL
             """, (campaign_id,))
             clickers = cursor.fetchall()
-            base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+            base_url = get_active_base_url()
             sent_cnt = 0
             for cl in clickers:
                 try:
@@ -9817,6 +9825,11 @@ def _enrich_campaign_email_row(row, base_url, event_map):
             .replace("TRACKING_LINK", tracking_url)
             .replace("PHISHING_LINK", tracking_url)
         )
+        effective_html = re.sub(
+            r"https?://(?:127\.0\.0\.1|localhost):\d+/(click|report)/",
+            f"{base_url}/\\1/",
+            effective_html,
+        )
 
     sanitized_html = sanitize_email_html(effective_html) if has_body else ""
     annotated_html = annotate_lure_html(effective_html) if has_body else ""
@@ -9893,7 +9906,7 @@ def campaign_emails(campaign_id):
     """Safe inbox & email preview client for reviewing generated campaign emails."""
     from ai_engine.email_sanitizer import plain_mode_badge_info, is_safe_send_mode, is_campaign_editable
 
-    base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+    base_url = get_active_base_url()
 
     if campaign_id == 0:
         campaign = {
@@ -10080,7 +10093,7 @@ def campaign_email_frame(campaign_id, email_id):
         row = cursor.fetchone()
         if not row:
             return "Email not found", 404
-        base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+        base_url = get_active_base_url()
         raw_html = str(row.get("body_html") or "")
         if row.get("tracking_id"):
             t_url = f"{base_url}/click/{row['tracking_id']}"
@@ -10113,7 +10126,7 @@ def api_generate_campaign_email(campaign_id):
     data = request.get_json(silent=True) or {}
     email_id = data.get("email_id")
     use_ai = bool(data.get("use_ai", True))
-    base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+    base_url = get_active_base_url()
 
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
@@ -10234,7 +10247,7 @@ def api_regenerate_campaign_email(campaign_id, email_id):
 
     user = current_user()
     data = request.get_json(silent=True) or {}
-    base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+    base_url = get_active_base_url()
 
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
@@ -10352,7 +10365,7 @@ def api_send_test_campaign_email(campaign_id, email_id):
 
     user = current_user()
     data = request.get_json(silent=True) or {}
-    base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+    base_url = get_active_base_url()
 
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
@@ -11398,7 +11411,7 @@ def remediate_micro_training():
             return jsonify({"success": True, "sent_count": 0, "message": "No employees clicked in the last campaign."})
 
         # Send emails
-        base_url = os.getenv("APP_BASE_URL", "http://127.0.0.1:5050").rstrip("/")
+        base_url = get_active_base_url()
         sent_count = 0
         for clicker in clickers:
             email = clicker["recipient_email"]

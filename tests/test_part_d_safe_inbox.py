@@ -359,12 +359,24 @@ def test_playwright_inbox_sandbox_xss_keyboard_filters_and_modals():
 
                 # 2. Sandboxed iframe attribute + XSS script execution check
                 iframe = page.locator("#email-sandbox-frame")
-                assert iframe.get_attribute("sandbox") == ""
+                sandbox_attr = iframe.get_attribute("sandbox") or ""
+                assert "allow-popups" in sandbox_attr
+                assert "allow-scripts" not in sandbox_attr
+                assert "allow-same-origin" not in sandbox_attr
                 srcdoc_val = iframe.get_attribute("srcdoc") or ""
                 assert "<script" not in srcdoc_val.lower()
                 assert "onerror" not in srcdoc_val.lower()
                 xss_parent_hit = page.evaluate("() => Boolean(window.__xss_parent || window.__xss_ran || window.__xss_img)")
                 assert xss_parent_hit is False
+
+                # Verify links inside the preview iframe are clickable and open in a new tab
+                sand_link = page.frame_locator("#email-sandbox-frame").locator("a").first
+                with page.expect_popup(timeout=10000) as popup_info:
+                    sand_link.click()
+                popup = popup_info.value
+                popup.wait_for_load_state("domcontentloaded")
+                assert f"/click/trk-pw-{cid}-1" in popup.url or "/fake-login" in popup.url or "/simulated" in popup.url
+                popup.close()
 
                 # Check inside frame directly as well
                 frames = page.frames
