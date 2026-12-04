@@ -66,18 +66,41 @@ def get_email_settings(delivery_mode=None, mailtrap_user_override=None, mailtrap
     """
     Returns a settings dict for the requested delivery mode.
 
-    When BREVO_API_KEY is set, 'smtp' and 'live' modes are automatically
-    upgraded to Brevo HTTP API — raw SMTP port 587 is blocked on Render.
+    - On localhost (not deployed): if 'smtp'/'live'/'gmail' is requested and
+      SMTP_HOST + SMTP_USER + SMTP_PASS are set, route directly via configured
+      SMTP (e.g. free Gmail SMTP on port 587).
+    - On deployed cloud hosts (e.g. Render where port 587 is blocked):
+      automatically upgrade 'smtp'/'live'/'' to Brevo HTTP API (port 443) or Resend.
     """
     explicit_mode = _clean(delivery_mode or os.getenv("EMAIL_MODE", "")).lower()
 
     # Normalize alias names
-    if explicit_mode == "live":
-        explicit_mode = "smtp"  # 'live' = real sending; see upgrade logic below
+    if explicit_mode in ("live", "gmail"):
+        explicit_mode = "smtp"
 
-    # ── Brevo HTTP API — activated for 'brevo', 'smtp', or '' when key is set ──
-    # Brevo uses port 443 (HTTPS). Render NEVER blocks port 443.
-    # Raw SMTP port 587 is blocked on Render free tier → always prefer Brevo.
+    # ── Localhost direct SMTP (e.g. Gmail SMTP on port 587) ───────────────────
+    smtp_host = _clean(os.getenv("SMTP_HOST"))
+    smtp_user = _clean(os.getenv("SMTP_USER"))
+    smtp_pass = _clean(os.getenv("SMTP_PASS"))
+    has_direct_smtp = bool(smtp_host and smtp_user and smtp_pass)
+
+    if explicit_mode == "smtp" and not is_deployed_environment() and has_direct_smtp:
+        # Gmail SMTP requires From address to match the authenticated Gmail user
+        default_from = smtp_user if "gmail.com" in smtp_host.lower() else (
+            _clean(os.getenv("SMTP_FROM_EMAIL")) or _clean(os.getenv("EMAIL_FROM")) or smtp_user
+        )
+        print(f"[send_email] Localhost live send via SMTP ({smtp_host}:{_clean(os.getenv('SMTP_PORT', '587'))} as {smtp_user}).")
+        return {
+            "provider":   "smtp",
+            "host":       smtp_host,
+            "port":       int(_clean(os.getenv("SMTP_PORT", "587"))),
+            "user":       smtp_user,
+            "password":   smtp_pass,
+            "encryption": _clean(os.getenv("SMTP_ENCRYPTION", "starttls")),
+            "from_email": _clean(os.getenv("SMTP_FROM_EMAIL") or default_from),
+        }
+
+    # ── Brevo HTTP API (port 443 — cloud / deployed fallback or explicit 'brevo') ──
     use_brevo = explicit_mode == "brevo" or (
         explicit_mode in ("smtp", "") and _clean(os.getenv("BREVO_API_KEY"))
     )
@@ -117,17 +140,18 @@ def get_email_settings(delivery_mode=None, mailtrap_user_override=None, mailtrap
             "from_email": _clean(os.getenv("RESEND_FROM_EMAIL", "onboarding@resend.dev")),
         }
 
-    # ── Raw SMTP relay (only reached when BREVO_API_KEY is absent) ───────────
+    # ── Raw SMTP relay fallback ───────────────────────────────────────────────
     if explicit_mode == "smtp":
         return {
             "provider":   "smtp",
             "host":       _clean(os.getenv("SMTP_HOST", "smtp-relay.brevo.com")),
             "port":       int(_clean(os.getenv("SMTP_PORT", "587"))),
-            "user":       _clean(os.getenv("SMTP_USER")),
-            "password":   _clean(os.getenv("SMTP_PASS")),
+            "user":       smtp_user,
+            "password":   smtp_pass,
             "encryption": _clean(os.getenv("SMTP_ENCRYPTION", "starttls")),
             "from_email": _clean(
                 os.getenv("SMTP_FROM_EMAIL")
+                or smtp_user
                 or os.getenv("EMAIL_FROM")
                 or "training@phishsim.local"
             ),
@@ -463,8 +487,8 @@ def _send_via_smtp(to_email, subject, sender_name, body_html, settings, reply_to
             except Exception as retry_exc:
                 print(f"[SMTP RETRY] Also failed: {retry_exc}")
 
-        # If this is Mailtrap sandbox or local dev sandbox, capture gracefully so campaign succeeds:
-        if "mailtrap" in str(settings.get("host", "")).lower() or settings.get("provider") in ("local", "mailtrap") or (settings.get("host") in ("127.0.0.1", "localhost") and settings.get("port") == 1025):
+        # Only capture gracefully for local dev / Mailtrap sandbox; real SMTP failures must report honestly
+        if "mailtrap" in str(settings.get("host", "")).lower() or settings.get("provider") == "local" or (settings.get("host") in ("127.0.0.1", "localhost") and settings.get("port") == 1025):
             print(f"[SMTP SANDBOX] Capturing email for '{to_email}' in simulated sandbox.")
             return {"success": True, "error": None, "captured_sandbox": True}
         return {"success": False, "error": str(exc)}

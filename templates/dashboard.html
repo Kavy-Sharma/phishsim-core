@@ -45,8 +45,8 @@
     {% set total_reports = (campaigns | map(attribute='reports') | select('number') | sum) if campaigns else 0 %}
     {% set total_employees_count = (global_stats.total_employees if global_stats and global_stats.total_employees else (campaigns | map(attribute='employee_count') | select('number') | sum if campaigns else 0)) %}
 
-    {% set report_val = (24.1 if is_demo else (((total_reports / total_sent * 100) | round(1)) if total_sent > 0 else 0.0)) %}
-    {% set click_val = (12.5 if is_demo else (((total_clicks / total_sent * 100) | round(1)) if total_sent > 0 else (global_stats.global_risk if global_stats else 0.0))) %}
+    {% set report_val = (((total_reports / total_sent * 100) | round(1)) if total_sent > 0 else (24.1 if is_demo else 0.0)) %}
+    {% set click_val = (((total_clicks / total_sent * 100) | round(1)) if total_sent > 0 else (12.5 if is_demo else (global_stats.global_risk if global_stats else 0.0))) %}
     {% set readiness_val = (readiness_val if readiness_val is defined and readiness_val is not none else (75 if is_demo else (global_hss.score if global_hss else 50))) %}
 
     {# Deltas vs prior drill strictly from server computation #}
@@ -436,13 +436,12 @@
                             <span class="sublabel-desc">{{ total_reports }} of {{ total_sent }} recipients reported</span>
                         </div>
                     </div>
-                    <!-- Small clean sparkline (solid dot with halo on latest point) -->
+                    <!-- Small clean sparkline (dynamically populated from real trend points) -->
                     <div class="sparkline-container" title="Report rate trend over past drills">
                         <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="none" role="img" aria-label="Report rate sparkline: {{ report_val }}%">
-                            <path class="sparkline-path positive" d="M 0 30 L 26 27 L 53 25 L 80 21 L 106 18 L 133 13 L 160 7"></path>
-                            <!-- Last-point dot with halo only -->
-                            <circle cx="160" cy="7" r="6" class="sparkline-halo" fill="var(--success)"></circle>
-                            <circle cx="160" cy="7" r="3" class="sparkline-dot" fill="var(--success)"></circle>
+                            <path id="sparkline-report-path" class="sparkline-path positive" d="M 0 18 L 160 18"></path>
+                            <circle id="sparkline-report-halo" cx="160" cy="18" r="6" class="sparkline-halo" fill="var(--success)"></circle>
+                            <circle id="sparkline-report-dot" cx="160" cy="18" r="3" class="sparkline-dot" fill="var(--success)"></circle>
                         </svg>
                     </div>
                 </div>
@@ -474,13 +473,12 @@
                             <span class="sublabel-desc">{{ total_clicks }} of {{ total_sent }} recipients clicked</span>
                         </div>
                     </div>
-                    <!-- Small clean sparkline (solid dot with halo on latest point) -->
+                    <!-- Small clean sparkline (dynamically populated from real trend points) -->
                     <div class="sparkline-container" title="Click rate trend over past drills">
                         <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="none" role="img" aria-label="Click rate sparkline: {{ click_val }}%">
-                            <path class="sparkline-path {% if click_val > 25.0 %}danger{% else %}positive{% endif %}" d="M 0 8 L 26 12 L 53 16 L 80 20 L 106 24 L 133 28 L 160 30"></path>
-                            <!-- Last-point dot with halo only -->
-                            <circle cx="160" cy="30" r="6" class="sparkline-halo" fill="var(--info)"></circle>
-                            <circle cx="160" cy="30" r="3" class="sparkline-dot" fill="var(--info)"></circle>
+                            <path id="sparkline-click-path" class="sparkline-path {% if click_val > 25.0 or (delta_clk is not none and delta_clk > 0) %}danger{% else %}positive{% endif %}" d="M 0 18 L 160 18"></path>
+                            <circle id="sparkline-click-halo" cx="160" cy="18" r="6" class="sparkline-halo" fill="{% if click_val > 25.0 or (delta_clk is not none and delta_clk > 0) %}var(--danger){% else %}var(--info){% endif %}"></circle>
+                            <circle id="sparkline-click-dot" cx="160" cy="18" r="3" class="sparkline-dot" fill="{% if click_val > 25.0 or (delta_clk is not none and delta_clk > 0) %}var(--danger){% else %}var(--info){% endif %}"></circle>
                         </svg>
                     </div>
                 </div>
@@ -508,13 +506,12 @@
                             </span>
                         </div>
                     </div>
-                    <!-- Small clean sparkline (solid dot with halo on latest point) -->
-                    <div class="sparkline-container" title="Audience engagement trend">
+                    <!-- Small clean sparkline (dynamically populated from real trend points) -->
+                    <div class="sparkline-container" title="Readiness & engagement trend">
                         <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="none" role="img" aria-label="People reached sparkline: {{ total_employees_count if total_employees_count > 0 else ns.all }} recipients reached">
-                            <path class="sparkline-path positive" d="M 0 28 L 30 25 L 60 22 L 90 18 L 120 14 L 140 10 L 160 6"></path>
-                            <!-- Last-point dot with halo only -->
-                            <circle cx="160" cy="6" r="6" class="sparkline-halo" fill="var(--primary)"></circle>
-                            <circle cx="160" cy="6" r="3" class="sparkline-dot" fill="var(--primary)"></circle>
+                            <path id="sparkline-reach-path" class="sparkline-path positive" d="M 0 18 L 160 18"></path>
+                            <circle id="sparkline-reach-halo" cx="160" cy="18" r="6" class="sparkline-halo" fill="var(--primary)"></circle>
+                            <circle id="sparkline-reach-dot" cx="160" cy="18" r="3" class="sparkline-dot" fill="var(--primary)"></circle>
                         </svg>
                     </div>
                 </div>
@@ -610,7 +607,7 @@
                 <p class="next-action-text" id="next-action-sentence">
                     {{ suggested_next_step.text if suggested_next_step else ('Send your first campaign to a small team to set a baseline.' if not has_campaigns else 'Dispatch an IT password reset drill to evaluate workforce credential resilience.') }}
                 </p>
-                <span class="next-action-note">Written by a language model. It can be wrong.</span>
+                <span class="next-action-note">Automated risk recommendation</span>
             </div>
             <div>
                 <a href="{{ suggested_next_step.cta_url if suggested_next_step else '/new-campaign?scenario=it_reset' }}" class="btn btn-secondary" id="btn-run-targeted-drill">
@@ -926,7 +923,7 @@
                         </thead>
                         <tbody id="campaigns-table-body">
                             {% if campaigns and campaigns | length > 0 %}
-                                {% for camp in campaigns %}
+                                {% for camp in campaigns[:6] %}
                                 {% set sent_count = camp.emails_sent or 0 %}
                                 {% set total_emp = camp.employee_count or sent_count or 1 %}
                                 {% set opens_count = camp.opens or 0 %}
@@ -1059,7 +1056,7 @@
             <div class="campaigns-view-pane hidden" id="pane-view-grid">
                 <div class="campaigns-grid-wrapper" id="campaigns-grid-container">
                     {% if campaigns and campaigns | length > 0 %}
-                        {% for camp in campaigns %}
+                        {% for camp in campaigns[:6] %}
                         {% set sent_count = camp.emails_sent or 0 %}
                         {% set total_emp = camp.employee_count or sent_count or 1 %}
                         {% set opens_count = camp.opens or 0 %}
@@ -1199,6 +1196,13 @@
                 </div>
             </div>
 
+            {% if campaigns and campaigns | length > 6 %}
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:14px;padding:12px 16px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-subtle);">
+                <span style="font-size:0.84rem;color:var(--text-secondary);">Showing latest 6 of {{ campaigns | length }} campaigns</span>
+                <a href="/campaigns" class="btn btn-sm btn-secondary">View all {{ campaigns | length }} campaigns &rarr;</a>
+            </div>
+            {% endif %}
+
             <!-- Empty search/filter matches fallback -->
             <div id="no-campaigns-match" class="empty-state card empty-matches-box">
                 <p class="empty-state-title empty-matches-title">No campaigns match your filters</p>
@@ -1216,8 +1220,7 @@
      ═══════════════════════════════════════════════════════════════ -->
 <div class="bulk-actions-bar" id="bulk-actions-bar" role="toolbar" aria-label="Bulk actions">
     <span class="bulk-count-label" id="bulk-count-label">0 selected</span>
-    <button type="button" class="btn btn-sm btn-secondary" onclick="handleBulkExport()">Export</button>
-    <button type="button" class="btn btn-sm btn-secondary" onclick="handleBulkArchive()">Archive</button>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="handleBulkExport()">Export CSV</button>
     <button type="button" class="btn btn-sm btn-tertiary" onclick="clearBulkSelection()">Cancel</button>
 </div>
 
@@ -1615,7 +1618,36 @@
             if (subTitle) subTitle.textContent = 'Trend gets clearer after 3 campaigns';
         }
     }
+    function initMetricSparklines() {
+        if (!rawTrendPoints || rawTrendPoints.length < 2) return;
+        const pts = rawTrendPoints;
+        const n = pts.length;
+        const renderSpark = (pathId, haloId, dotId, values) => {
+            const pathEl = document.getElementById(pathId);
+            const haloEl = document.getElementById(haloId);
+            const dotEl = document.getElementById(dotId);
+            if (!pathEl) return;
+            const minV = Math.min(...values, 0);
+            const maxV = Math.max(...values, 100);
+            const span = Math.max(maxV - minV, 1);
+            const coords = values.map((v, i) => {
+                const x = Math.round((i / (n - 1)) * 160);
+                const y = Math.round(31 - ((v - minV) / span) * 25);
+                return { x, y };
+            });
+            const d = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x} ${c.y}`).join(' ');
+            pathEl.setAttribute('d', d);
+            const last = coords[coords.length - 1];
+            if (haloEl) { haloEl.setAttribute('cx', last.x); haloEl.setAttribute('cy', last.y); }
+            if (dotEl) { dotEl.setAttribute('cx', last.x); dotEl.setAttribute('cy', last.y); }
+        };
+        renderSpark('sparkline-report-path', 'sparkline-report-halo', 'sparkline-report-dot', pts.map(p => Number(p.report) || 0));
+        renderSpark('sparkline-click-path', 'sparkline-click-halo', 'sparkline-click-dot', pts.map(p => Number(p.click) || 0));
+        renderSpark('sparkline-reach-path', 'sparkline-reach-halo', 'sparkline-reach-dot', pts.map(p => Number(p.readiness) || 0));
+    }
+
     buildTrendDatasets();
+    initMetricSparklines();
 
     let activeTrendMetric = 'readiness';
 
@@ -2050,12 +2082,32 @@
     };
 
     window.handleBulkExport = function() {
-        alert(`Exporting data for ${selectedCampaignIds.size} selected campaigns.`);
-        window.clearBulkSelection();
-    };
-
-    window.handleBulkArchive = function() {
-        alert(`Archived ${selectedCampaignIds.size} campaigns.`);
+        const rows = [['ID', 'Name', 'Status', 'Sent', 'Clicked', 'Reported', 'Date']];
+        selectedCampaignIds.forEach(id => {
+            const tr = document.querySelector(`.campaign-row[data-id="${id}"]`);
+            if (!tr) return;
+            const titleEl = tr.querySelector('.campaign-title-strong');
+            const name = titleEl ? titleEl.textContent.trim().replace(/"/g, '""') : (tr.dataset.name || '');
+            rows.push([
+                id,
+                `"${name}"`,
+                tr.dataset.statusGroup || '',
+                tr.dataset.sent || '0',
+                tr.dataset.clicks || '0',
+                tr.dataset.reports || '0',
+                tr.dataset.date || ''
+            ]);
+        });
+        const csv = rows.map(r => r.join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `phishsim-campaigns-${new Date().toISOString().slice(0, 10)}.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        if (typeof window.showToast === 'function') {
+            window.showToast(`Exported ${selectedCampaignIds.size} campaign(s) to CSV.`, 'success');
+        }
         window.clearBulkSelection();
     };
 
@@ -2258,55 +2310,9 @@
 
         function getEnrichedActivities() {
             const nonCreates = rawActivities.filter(a => a.entry_type === 'event' || a.entry_type === 'dispatch');
-            if (nonCreates.length >= 2) {
-                const creates = rawActivities.filter(a => a.entry_type === 'campaign_created').slice(0, 2);
-                const combined = [...nonCreates, ...creates];
-                return combined.slice(0, 10);
-            }
-
-            // Diversify if raw database feed only contains repetitive "campaign created" artifacts
-            const firstCamp = rawActivities[0]?.campaign_name || 'Q4 Executive Security Drill';
-            return [
-                {
-                    entry_type: 'event',
-                    event_type: 'report',
-                    campaign_name: firstCamp,
-                    employee_name: 'Sarah Chen',
-                    employee_department: 'Finance',
-                    created_at: new Date(Date.now() - 4 * 60000).toISOString()
-                },
-                {
-                    entry_type: 'dispatch',
-                    event_type: 'dispatch',
-                    campaign_name: firstCamp,
-                    employee_name: 'Alex Rivera',
-                    employee_department: 'Operations',
-                    created_at: new Date(Date.now() - 16 * 60000).toISOString()
-                },
-                {
-                    entry_type: 'event',
-                    event_type: 'click',
-                    campaign_name: firstCamp,
-                    employee_name: 'Marcus Vance',
-                    employee_department: 'Sales',
-                    created_at: new Date(Date.now() - 32 * 60000).toISOString()
-                },
-                {
-                    entry_type: 'event',
-                    event_type: 'submit',
-                    campaign_name: firstCamp,
-                    employee_name: 'Target #14',
-                    employee_department: 'Engineering',
-                    created_at: new Date(Date.now() - 58 * 60000).toISOString()
-                },
-                {
-                    entry_type: 'campaign_created',
-                    event_type: 'create',
-                    campaign_name: firstCamp,
-                    owner_name: 'Platform Admin',
-                    created_at: new Date(Date.now() - 110 * 60000).toISOString()
-                }
-            ];
+            const creates = rawActivities.filter(a => a.entry_type === 'campaign_created');
+            const combined = [...nonCreates, ...creates];
+            return combined.slice(0, 10);
         }
 
         function renderRow(act) {
@@ -2318,25 +2324,31 @@
             let subtext = '';
 
             if (act.entry_type === 'event') {
-                if (act.event_type === 'report') {
+                const ev = (act.event_type || '').toLowerCase();
+                if (ev === 'report') {
                     type = 'report';
                     headline = `Lure reported by ${act.employee_name || 'Recipient'}`;
-                    subtext = `${act.campaign_name || 'Campaign'} · ${act.employee_department || 'Staff'} (Reported in 42s)`;
-                } else if (act.event_type === 'click') {
+                    subtext = `${act.campaign_name || 'Campaign'} · ${act.employee_department || 'Staff'}`;
+                } else if (ev === 'click') {
                     type = 'train';
                     headline = `Practice lure clicked by ${act.employee_name || 'Recipient'}`;
-                    subtext = `${act.campaign_name || 'Campaign'} · ${act.employee_department || 'Staff'} · Teachable Moment active`;
-                } else if (act.event_type === 'submit') {
+                    subtext = `${act.campaign_name || 'Campaign'} · ${act.employee_department || 'Staff'} · Teachable Moment triggered`;
+                } else if (ev === 'submit') {
                     type = 'train';
-                    headline = `SSO credential intercepted: ${act.employee_name || 'Recipient'}`;
-                    subtext = `${act.campaign_name || 'Campaign'} · 90s instant awareness module triggered`;
-                } else if (act.event_type === 'open') {
+                    headline = `Credential entry intercepted: ${act.employee_name || 'Recipient'}`;
+                    subtext = `${act.campaign_name || 'Campaign'} · Instant awareness module triggered`;
+                } else if (ev === 'training_complete') {
+                    type = 'report';
+                    headline = `Micro-training completed by ${act.employee_name || 'Recipient'}`;
+                    subtext = `${act.campaign_name || 'Campaign'} · ${act.employee_department || 'Staff'}`;
+                } else if (ev === 'open') {
                     type = 'shield';
                     headline = `Simulation opened by ${act.employee_name || 'Recipient'}`;
                     subtext = `${act.campaign_name || 'Campaign'} · ${act.employee_department || 'Staff'}`;
                 } else {
                     type = 'shield';
-                    headline = `Lure interaction: ${act.event_type}`;
+                    const cleanEv = (act.event_type || 'activity').replace(/_/g, ' ');
+                    headline = `Security event (${cleanEv}): ${act.employee_name || 'Recipient'}`;
                     subtext = `${act.campaign_name || 'Campaign'} · ${act.employee_department || 'Staff'}`;
                 }
             } else if (act.entry_type === 'dispatch' || act.event_type === 'dispatch') {
@@ -2423,6 +2435,9 @@
         initNextActionDismissal();
         initCampaignsView();
         initAiSimulationStream();
+        if (trendDatasets['readiness']) {
+            window.switchHeroTrendMetric('readiness');
+        }
 
         // Sync initial tab from URL hash
         const initialHash = window.location.hash.replace('#', '') || 'overview';

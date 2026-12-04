@@ -498,22 +498,23 @@ body.light-theme .app-table-wrapper {
 /* ── Toast Primitive ─────────────────────────────────────────────── */
 .app-toast-container {
   position: fixed;
-  top: 88px;
-  right: 24px;
+  bottom: 24px;
+  left: 24px;
   z-index: 100000;
   display: flex;
   flex-direction: column;
   gap: 12px;
   pointer-events: none;
-  max-width: 440px;
+  max-width: 420px;
   width: calc(100% - 32px);
 }
 
 @media (max-width: 640px) {
   .app-toast-container {
-    top: 76px;
-    left: 16px;
-    right: 16px;
+    top: auto;
+    bottom: 84px;
+    left: 12px;
+    right: 12px;
     width: auto;
     max-width: none;
   }
@@ -3124,6 +3125,31 @@ body.light-theme .view-toggle-segmented {
   align-items: center;
 }
 
+.search-wrapper .filter-input,
+#campaign-search-input {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md, 8px);
+  padding: 6px 28px 6px 12px;
+  font-size: 0.84rem;
+  min-width: 195px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.search-wrapper .filter-input::placeholder,
+#campaign-search-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.9;
+}
+
+.search-wrapper .filter-input:focus,
+#campaign-search-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
 .search-shortcut-badge {
   position: absolute;
   right: 8px;
@@ -4926,6 +4952,7 @@ body.light-theme .ai-stream-card {
 
 .th-num, .td-num {
   text-align: right;
+  white-space: nowrap;
 }
 
 .th-action, .td-action {
@@ -6436,6 +6463,19 @@ dialog.compare-dialog::backdrop,
 
 .dash-camp-banner-text strong {
   color: var(--text-primary);
+}
+
+.dash-campaigns-preview-banner .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .dash-campaigns-preview-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
 }
 
 /* ── 3. 3-Step Wizard Layout & Styling ───────────────────────────── */

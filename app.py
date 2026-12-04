@@ -5063,6 +5063,12 @@ def dashboard():
             "cta_url": "/new-campaign?scenario=it_reset&department=Operations"
         }
 
+        _demo_sent = sum(int(c.get("emails_sent") or 0) for c in campaigns)
+        _demo_rep = sum(int(c.get("reports") or 0) for c in campaigns)
+        _demo_clk = sum(int(c.get("clicks") or 0) for c in campaigns)
+        _demo_rep_pct = round(_demo_rep / _demo_sent * 100, 1) if _demo_sent > 0 else 0.0
+        _demo_clk_pct = round(_demo_clk / _demo_sent * 100, 1) if _demo_sent > 0 else 0.0
+
         return render_template(
             "dashboard.html",
             campaigns=campaigns,
@@ -5082,7 +5088,7 @@ def dashboard():
             suggested_next_step=suggested_next_step,
             is_demo_preview=True,
             current_date=datetime.now().strftime('%A, %B %d, %Y'),
-            briefing_headline="In your demo baseline, 24.1% of employees reported the lure while 12.5% clicked."
+            briefing_headline=f"In your demo baseline, {_demo_rep_pct}% of employees reported the lure while {_demo_clk_pct}% clicked."
         )
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
