@@ -6162,6 +6162,89 @@ def api_campaign_create():
         db.close()
 
 
+@app.route("/api/osint/discover", methods=["POST"])
+@csrf.exempt
+@login_required
+def api_osint_discover():
+    """Scrape public pages on a target company website to discover listed email addresses."""
+    import ipaddress
+    import socket
+    import html as html_lib
+    import requests as http_requests
+
+    data = request.get_json(silent=True) or {}
+    raw_domain = (data.get("domain") or "").strip()
+    domain = normalize_domain(raw_domain)
+    if not domain or not re.match(r"^[a-z0-9.-]+\.[a-z]{2,}$", domain):
+        return jsonify({"success": False, "error": "Enter a valid public domain (e.g. acmecorp.com)."}), 400
+
+    # SSRF guard: block private, loopback, or link-local IP targets
+    try:
+        addr_infos = socket.getaddrinfo(domain, None)
+        for info in addr_infos:
+            ip_obj = ipaddress.ip_address(info[4][0])
+            if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved or ip_obj.is_multicast:
+                return jsonify({"success": False, "error": "Cannot scan private or internal network addresses."}), 400
+    except socket.gaierror:
+        return jsonify({"success": False, "error": f"Could not resolve domain '{domain}'. Check spelling."}), 400
+
+    paths_to_check = ["/", "/contact", "/contact-us", "/about", "/team"]
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; PhishSim-OSINT/1.0)"}
+    email_re = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,12}")
+    ignored_exts = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".woff", ".woff2", ".ico")
+    ignored_domains = ("example.com", "example.org", "sentry.io", "wixpress.com", "schema.org", "w3.org")
+
+    discovered = {}
+    pages_scanned = 0
+    last_error = None
+
+    for path in paths_to_check:
+        url = f"https://{domain}{path}"
+        try:
+            resp = http_requests.get(url, headers=headers, timeout=4, allow_redirects=True)
+            if resp.status_code >= 400:
+                continue
+            pages_scanned += 1
+            text = html_lib.unescape(resp.text or "")
+            for match in email_re.findall(text):
+                em = match.strip().lower().rstrip(".")
+                if any(em.endswith(ext) for ext in ignored_exts):
+                    continue
+                em_domain = em.split("@", 1)[1]
+                if any(em_domain == ig or em_domain.endswith("." + ig) for ig in ignored_domains):
+                    continue
+                if em not in discovered:
+                    local_part = em.split("@", 1)[0]
+                    pretty_name = " ".join(
+                        part.capitalize() for part in re.split(r"[._\-]+", local_part) if part
+                    ) or local_part
+                    discovered[em] = {
+                        "email": em,
+                        "name": pretty_name,
+                        "department": "OSINT Discovered",
+                        "role": "Public Contact",
+                        "source_url": resp.url,
+                    }
+            if len(discovered) >= 25:
+                break
+        except Exception as exc:
+            last_error = str(exc)
+            continue
+
+    if pages_scanned == 0:
+        return jsonify({
+            "success": False,
+            "error": f"Could not reach https://{domain} ({last_error or 'connection blocked or timed out'})."
+        }), 502
+
+    return jsonify({
+        "success": True,
+        "domain": domain,
+        "pages_scanned": pages_scanned,
+        "emails": list(discovered.values()),
+    })
+
+
 @app.route("/api/campaign/draft", methods=["POST"])
 @csrf.exempt
 @login_required

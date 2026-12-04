@@ -490,13 +490,21 @@
                             <h4 style="margin: 0; font-size: 14px; font-weight: 700;">OSINT Target Discovery</h4>
                             <span class="badge badge-warning">Pro</span>
                         </div>
-                        <p class="text-muted" style="margin: 0 0 16px; font-size: 12px; line-height: 1.5;">
-                            Scan publicly available DNS MX records, search indices, and authorized identity listings to discover valid corporate email patterns for this domain.
+                        <p class="text-muted" style="margin: 0 0 12px; font-size: 12px; line-height: 1.5;">
+                            Scan public pages on the target company website (<code>/</code>, <code>/contact</code>, <code>/about</code>, <code>/team</code>) to extract publicly listed corporate email addresses.
                         </p>
-                        <button type="button" class="btn btn-secondary" onclick="runOsintDiscovery()" id="btn-run-osint">
-                            <i class="ti ti-radar"></i>
-                            <span>Scan domain for target identities</span>
-                        </button>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                            <input type="text"
+                                   id="osint-domain-input"
+                                   class="form-input"
+                                   placeholder="e.g. acmecorp.com (defaults to Step 1 domain)"
+                                   style="flex: 1; min-width: 220px;">
+                            <button type="button" class="btn btn-secondary" onclick="runOsintDiscovery()" id="btn-run-osint">
+                                <i class="ti ti-radar"></i>
+                                <span>Scan website for emails</span>
+                            </button>
+                        </div>
+                        <div id="osint-results-box" style="display: none; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-subtle);"></div>
                     </div>
                 </div>
 
@@ -629,9 +637,9 @@
                             <i class="ti ti-check checklist-check"></i>
                             <span>Written authorization confirmed for test organization</span>
                         </div>
-                        <div class="checklist-row">
-                            <i class="ti ti-check checklist-check"></i>
-                            <span>Recipient emails validated for syntax and deduplicated</span>
+                        <div class="checklist-row" id="checklist-recipients-row">
+                            <i class="ti ti-check checklist-check" id="checklist-recipients-icon"></i>
+                            <span id="checklist-recipients-text">Recipient emails validated for syntax and deduplicated</span>
                         </div>
                         <div class="checklist-row">
                             <i class="ti ti-check checklist-check"></i>
@@ -1725,23 +1733,99 @@
         if (validBox) validBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
 
-    // ── 10. OSINT Discovery Simulation (Pro) ───────────────────────────
-    window.runOsintDiscovery = function() {
+    // ── 10. OSINT Discovery (Website Email Scraper) ────────────────────
+    window.runOsintDiscovery = async function() {
         const btn = document.getElementById('btn-run-osint');
+        const osintInput = document.getElementById('osint-domain-input');
+        const step1Domain = (document.getElementById('company-domain-input')?.value || '').trim();
+        const targetDomain = (osintInput?.value || '').trim() || step1Domain;
+        const resultsBox = document.getElementById('osint-results-box');
+
+        if (!targetDomain) {
+            notify("Enter a target company domain first (in Step 1 or above).", "warning");
+            return;
+        }
+        if (osintInput && !osintInput.value.trim()) {
+            osintInput.value = targetDomain;
+        }
+
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Scanning MX & OSINT records…';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Scanning website pages…';
         }
-        setTimeout(() => {
-            if (savedGroupsData.length > 0) {
-                applySavedGroup(savedGroupsData[0].id);
+        if (resultsBox) {
+            resultsBox.style.display = 'block';
+            resultsBox.innerHTML = `<span class="text-muted" style="font-size:12px;">Scraping public pages on <strong>${escapeHtml(targetDomain)}</strong>…</span>`;
+        }
+
+        try {
+            const res = await fetch('/api/osint/discover', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ domain: targetDomain })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                const errMsg = data.error || "Could not scan domain.";
+                if (resultsBox) {
+                    resultsBox.innerHTML = `<div class="text-danger" style="font-size:12px;"><i class="ti ti-alert-circle"></i> ${escapeHtml(errMsg)}</div>`;
+                }
+                notify(errMsg, "warning");
+                return;
             }
+
+            const found = data.emails || [];
+            if (found.length === 0) {
+                if (resultsBox) {
+                    resultsBox.innerHTML = `<div class="text-muted" style="font-size:12px;">Scanned ${data.pages_scanned} page(s) on <strong>${escapeHtml(data.domain)}</strong> — 0 public email addresses found.</div>`;
+                }
+                notify(`Scanned ${data.pages_scanned} page(s) on ${data.domain} — no public emails listed.`, "info");
+                return;
+            }
+
+            const seen = new Set(validTargets.map(t => t.email.toLowerCase()));
+            let added = 0;
+            found.forEach(item => {
+                const e = (item.email || '').toLowerCase().trim();
+                if (e && validateEmail(e) && !seen.has(e)) {
+                    seen.add(e);
+                    validTargets.push({
+                        name: item.name || '',
+                        email: e,
+                        department: item.department || 'OSINT Discovered',
+                        role: item.role || 'Public Contact'
+                    });
+                    added++;
+                }
+            });
+
+            renderParsedTargets();
+            if (resultsBox) {
+                const rowsHtml = found.map(item => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:12px;gap:8px;">
+                        <span><strong>${escapeHtml(item.email)}</strong> <span class="text-muted">(${escapeHtml(item.name || 'Contact')})</span></span>
+                        <span class="text-muted" style="font-size:11px;white-space:nowrap;">${escapeHtml(item.source_url || '')}</span>
+                    </div>
+                `).join('');
+                resultsBox.innerHTML = `
+                    <div style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--primary);">
+                        Found ${found.length} email(s) across ${data.pages_scanned} page(s) on ${escapeHtml(data.domain)} (${added} newly added to targets):
+                    </div>
+                    <div style="max-height:180px;overflow-y:auto;">${rowsHtml}</div>
+                `;
+            }
+            notify(`OSINT scan found ${found.length} email(s) on ${data.domain} (${added} added).`, "success");
+        } catch (err) {
+            if (resultsBox) {
+                resultsBox.innerHTML = `<div class="text-danger" style="font-size:12px;">Network error while scanning website.</div>`;
+            }
+            notify("Network error while scanning website.", "error");
+        } finally {
             if (btn) {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="ti ti-radar"></i> <span>Scan domain for target identities</span>';
+                btn.innerHTML = '<i class="ti ti-radar"></i> <span>Scan website for emails</span>';
             }
-            notify("OSINT discovery complete: Identifiers populated into recipient audience.", "success");
-        }, 850);
+        }
     };
 
     // ── 11. Step Submissions & Review Summary ─────────────────────────
@@ -1797,6 +1881,21 @@
         if (revDomain) revDomain.textContent = domainVal;
         if (revRecips) revRecips.textContent = `${validTargets.length} recipient${validTargets.length === 1 ? '' : 's'}`;
 
+        const chkIcon = document.getElementById('checklist-recipients-icon');
+        const chkText = document.getElementById('checklist-recipients-text');
+        if (chkIcon && chkText) {
+            if (validTargets.length > 0) {
+                chkIcon.className = 'ti ti-check checklist-check';
+                chkText.textContent = `${validTargets.length} recipient${validTargets.length === 1 ? '' : 's'} validated for syntax and deduplicated`;
+            } else if (currentDeliveryMode === 'preview') {
+                chkIcon.className = 'ti ti-info-circle checklist-check';
+                chkText.textContent = `Sample recipient (alex.rivera@${domainVal}) used for preview`;
+            } else {
+                chkIcon.className = 'ti ti-alert-triangle checklist-check';
+                chkText.textContent = 'No recipients added yet — add targets in Step 2';
+            }
+        }
+
         // Render 3 Sample Emails Breakdown with Educational Notes
         const samplesContainer = document.getElementById('sample-emails-container');
         if (samplesContainer) {
@@ -1828,7 +1927,7 @@
                     <p class="sample-variant-body text-muted" style="margin: 6px 0 10px; font-size: 13px;">Second notification regarding pending action. Verification will be locked if no response is logged within 60 minutes.</p>
                     <div class="sample-variant-meta">
                         <span><strong>Sender:</strong> Security Operations &lt;compliance@${escapeHtml(cleanD)}&gt;</span>
-                        <span><strong>Trigger:</strong> Escaped Deadline Pressure</span>
+                        <span><strong>Trigger:</strong> Escalated Deadline Pressure</span>
                     </div>
                     <div class="edu-note-box">
                         <i class="ti ti-bulb"></i>
