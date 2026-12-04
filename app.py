@@ -6016,16 +6016,165 @@ def api_campaigns_compare():
         "summary": summary_text
     })
 
+def _normalize_delivery_mode(requested_mode: str | None, fallback: str = "preview") -> str:
+    """Normalize UI/API delivery mode aliases to backend campaign modes."""
+    raw = (requested_mode or fallback or "preview").strip().lower()
+    aliases = {
+        "live": "smtp",
+        "gmail": "smtp",
+        "safe_send": "mailtrap",
+        "sandbox": "mailtrap",
+    }
+    normalized = aliases.get(raw, raw)
+    valid = {"local", "smtp", "mailtrap", "preview", "own_mailtrap"}
+    return normalized if normalized in valid else fallback
+
+
+@app.route("/api/campaign/create", methods=["POST"])
+@csrf.exempt
+@login_required
+def api_campaign_create():
+    """Create or update a campaign with targets from the 3-step wizard."""
+    user = current_user()
+    if session.get("is_demo"):
+        return jsonify({
+            "success": False,
+            "error": "Demo sessions are read-only. Sign up or log in to create and launch campaigns."
+        }), 403
+
+    data = request.get_json(silent=True) or request.form or {}
+    campaign_id = data.get("campaign_id")
+    if campaign_id in ("", None, 0, "0"):
+        campaign_id = None
+    else:
+        try:
+            campaign_id = int(campaign_id)
+        except (TypeError, ValueError):
+            campaign_id = None
+
+    name = (data.get("name") or data.get("campaign_name") or f"Security drill — {datetime.now().strftime('%b')}").strip()[:255]
+    domain = normalize_domain(data.get("company_domain") or user.get("company_domain") or email_domain(user.get("email")) or "company.com")
+    scenario = (data.get("scenario") or data.get("scenario_type") or "it_reset").strip()
+    delivery_mode = _normalize_delivery_mode(data.get("delivery_mode"), "preview")
+    schedule_frequency = (data.get("schedule_frequency") or "once").strip().lower()
+    if schedule_frequency not in ("once", "daily", "weekly", "monthly"):
+        schedule_frequency = "once"
+    scheduled_at = parse_datetime_local(data.get("scheduled_at"))
+
+    if user.get("role") not in ("admin", "pro") and schedule_frequency != "once":
+        return jsonify({"success": False, "error": "Upgrade to PRO to unlock recurring schedules."}), 403
+
+    if delivery_mode == "mailtrap":
+        safe_env = bool(os.getenv("MAILTRAP_USER", "").strip() and os.getenv("MAILTRAP_PASS", "").strip())
+        safe_sess = bool(session.get("campaign_mailtrap_user") and session.get("campaign_mailtrap_pass"))
+        if not (safe_env or safe_sess):
+            delivery_mode = "preview"
+
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+    try:
+        if campaign_id is None and user.get("role") not in ("admin", "pro"):
+            cursor.execute("SELECT COUNT(*) AS count FROM campaigns WHERE user_id = %s", (user["id"],))
+            if (cursor.fetchone() or {}).get("count", 0) >= 3:
+                return jsonify({
+                    "success": False,
+                    "error": "Free tier is limited to 3 campaigns. Upgrade to PRO for unlimited campaigns."
+                }), 403
+
+        if campaign_id is not None:
+            cursor.execute(
+                """
+                UPDATE campaigns
+                SET name = %s, company_domain = %s, scenario_type = %s,
+                    delivery_mode = %s, schedule_frequency = %s, scheduled_at = %s
+                WHERE id = %s AND user_id = %s
+                """,
+                (name, domain, scenario, delivery_mode, schedule_frequency, scheduled_at, campaign_id, user["id"]),
+            )
+            if cursor.rowcount == 0:
+                cursor.execute("SELECT id FROM campaigns WHERE id = %s AND user_id = %s", (campaign_id, user["id"]))
+                if not cursor.fetchone():
+                    campaign_id = None
+
+        if campaign_id is None:
+            cursor.execute(
+                """
+                INSERT INTO campaigns
+                    (name, company_domain, scenario_type, status, user_id, delivery_mode, schedule_frequency, scheduled_at)
+                VALUES (%s, %s, %s, 'draft', %s, %s, %s, %s)
+                """,
+                (name, domain, scenario, user["id"], delivery_mode, schedule_frequency, scheduled_at),
+            )
+            campaign_id = cursor.lastrowid
+
+        recipients = data.get("recipients") or []
+        if isinstance(recipients, str):
+            import json as _json
+            try:
+                recipients = _json.loads(recipients)
+            except Exception:
+                recipients = []
+
+        if not recipients and delivery_mode == "preview":
+            recipients = [{
+                "name": "Alex Rivera",
+                "email": f"alex.rivera@{domain}",
+                "department": "Operations",
+                "title": "Staff",
+            }]
+
+        if recipients:
+            cursor.execute("SELECT LOWER(email) AS email FROM employees WHERE campaign_id = %s", (campaign_id,))
+            existing_db = {r["email"] for r in (cursor.fetchall() or [])}
+            rows = []
+            seen = set()
+            email_re = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+            for t in recipients:
+                if not isinstance(t, dict):
+                    continue
+                e = (t.get("email") or "").strip().lower()
+                n = (t.get("name") or t.get("full_name") or "").strip() or e.split("@")[0].replace(".", " ").title()
+                d = (t.get("department") or t.get("dept") or "General").strip()
+                r = (t.get("title") or t.get("role") or "Employee").strip()
+                if e and email_re.match(e) and e not in seen and e not in existing_db:
+                    seen.add(e)
+                    rows.append((n, e, d, r, campaign_id))
+            if rows:
+                cursor.executemany(
+                    "INSERT INTO employees (name, email, department, title, campaign_id) VALUES (%s, %s, %s, %s, %s)",
+                    rows,
+                )
+
+        db.commit()
+        return jsonify({
+            "success": True,
+            "campaign_id": campaign_id,
+            "name": name,
+            "domain": domain,
+            "scenario": scenario,
+            "delivery_mode": delivery_mode,
+        })
+    except Exception as exc:
+        db.rollback()
+        return jsonify({"success": False, "error": f"Could not save campaign: {exc}"}), 500
+    finally:
+        cursor.close()
+        db.close()
+
+
 @app.route("/api/campaign/draft", methods=["POST"])
+@csrf.exempt
 @login_required
 def api_campaign_draft():
     user = current_user()
+    if session.get("is_demo"):
+        return jsonify({"success": False, "error": "Demo session"}), 403
     data = request.get_json(silent=True) or request.form
     campaign_id = data.get("campaign_id")
     name = data.get("name") or f"Security drill — {datetime.now().strftime('%b')}"
     domain = normalize_domain(data.get("company_domain") or user.get("company_domain") or "")
     scenario = data.get("scenario") or "ceo_fraud"
-    delivery_mode = data.get("delivery_mode") or "preview"
+    delivery_mode = _normalize_delivery_mode(data.get("delivery_mode"), "preview")
 
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
@@ -6170,8 +6319,7 @@ def new_campaign(campaign_id=None):
             flash("Choose a start date and time for automation.")
             return redirect_back()
 
-        VALID_MODES = {"local", "smtp", "mailtrap", "preview", "own_mailtrap"}
-        delivery_mode = requested_mode if requested_mode in VALID_MODES else "preview"
+        delivery_mode = _normalize_delivery_mode(requested_mode, "preview")
 
         # Handle user's own Mailtrap credentials
         own_mailtrap_user = req_data.get("own_mailtrap_user", "").strip() if req_data else ""
@@ -7631,9 +7779,13 @@ def launch_campaign(campaign_id):
             db.close()
             return "Campaign not found.", 404
 
+        is_ajax = request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
         if campaign.get("status") == "launching":
             cursor.close()
             db.close()
+            if is_ajax:
+                return jsonify({"success": True, "campaign_id": campaign_id, "status": "launching", "mode": campaign.get("delivery_mode")})
             flash("This campaign is already launching.")
             return redirect(url_for("dashboard"))
 
@@ -7642,6 +7794,8 @@ def launch_campaign(campaign_id):
         if employee_count == 0:
             cursor.close()
             db.close()
+            if is_ajax:
+                return jsonify({"success": False, "error": "Upload at least one target before launching."}), 400
             flash("Upload at least one target before launching.")
             return redirect(url_for("dashboard"))
 
@@ -7654,11 +7808,13 @@ def launch_campaign(campaign_id):
 
         # Live Send Safety Barrier: Pro tier live dispatch requires typing SEND
         if mode == "smtp":
-            confirm_send = (request.form.get("confirm_send") or "").strip()
+            confirm_send = (request.form.get("confirm_send") or (request.get_json(silent=True) or {}).get("confirm_send") or "").strip()
             if confirm_send != "SEND":
+                if is_ajax:
+                    cursor.close()
+                    db.close()
+                    return jsonify({"success": False, "error": "Type SEND to confirm live email dispatch"}), 400
                 flash("Live email dispatch requires typing SEND to confirm.")
-                if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return jsonify({"error": "Type SEND to confirm live email dispatch"}), 400
                 return redirect(url_for("new_campaign_launch", campaign_id=campaign_id))
 
         # Immediately set status to launching and show dashboard to user
@@ -7671,6 +7827,9 @@ def launch_campaign(campaign_id):
         thread = threading.Thread(target=process_campaign_background, args=(campaign_id,))
         thread.daemon = True
         thread.start()
+
+        if is_ajax:
+            return jsonify({"success": True, "campaign_id": campaign_id, "status": "launching", "mode": mode})
 
         # Preview campaigns: redirect directly to email viewer after a short moment
         if mode == "preview":
