@@ -5910,17 +5910,21 @@ def campaigns_page():
     if not user and not session.get("is_demo"):
         return redirect(url_for("login"))
 
-    if is_demo and not request.args.get("empty"):
-        campaigns = _get_demo_campaigns()
-        user_obj = user or {"id": 0, "role": "company_user", "name": "Demo User", "company_domain": "demo-corp.com"}
-    elif request.args.get("empty"):
+    if request.args.get("empty"):
         campaigns = []
         user_obj = user or {"id": 0, "role": "company_user", "name": "Demo User", "company_domain": "demo-corp.com"}
         is_demo = False
-    else:
+    elif user:
         campaigns = _fetch_user_campaigns(user)
         user_obj = user
-        is_demo = False
+        if is_demo and not campaigns:
+            campaigns = _get_demo_campaigns()
+    elif is_demo:
+        campaigns = _get_demo_campaigns()
+        user_obj = {"id": 0, "role": "company_user", "name": "Demo User", "company_domain": "demo-corp.com"}
+    else:
+        campaigns = []
+        user_obj = user
 
     # Saved view counts
     counts = {

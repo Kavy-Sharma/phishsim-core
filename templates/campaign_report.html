@@ -754,8 +754,11 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     animateCountUp();
 
-    // 2. SCROLL REVEAL STAGGER (fade + 12px once)
+    // 2. SCROLL REVEAL STAGGER (fade + 12px, guaranteed reveal fallback)
     const revealItems = document.querySelectorAll('.reveal-item');
+    revealItems.forEach((item, idx) => {
+        setTimeout(() => item.classList.add('revealed'), 90 + idx * 75);
+    });
     if ('IntersectionObserver' in window) {
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
@@ -764,10 +767,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     observer.unobserve(entry.target);
                 }
             });
-        }, { threshold: 0.1 });
+        }, { threshold: 0.05 });
         revealItems.forEach(item => observer.observe(item));
-    } else {
-        revealItems.forEach(item => item.classList.add('revealed'));
     }
 
     // 3. ATTACK REPLAY ANIMATION (8s Playhead & Moving Counters)
