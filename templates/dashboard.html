@@ -712,7 +712,7 @@
                             <td>
                                 <div class="people-risk-wrap">
                                     <div class="people-risk-bar">
-                                        <div class="people-risk-fill {% if d_risk > 25 %}risk-danger{% elif d_risk > 15 %}risk-warning{% else %}risk-success{% endif %}" data-progress="{{ [d_risk, 100] | min }}"></div>
+                                        <div class="people-risk-fill {% if d_risk > 25 %}risk-danger{% elif d_risk > 15 %}risk-warning{% else %}risk-success{% endif %}" data-progress="{{ [d_risk, 100] | min }}" style="width: {{ [d_risk, 100] | min }}%;"></div>
                                     </div>
                                     <span class="mono-data people-risk-pct">{{ d_risk }}%</span>
                                 </div>
@@ -776,7 +776,15 @@
                             <div class="act-meta-row">
                                 <span class="act-event-text">
                                     {% if act.entry_type == 'event' %}
-                                        <strong>{{ act.employee_name or 'Recipient' }}</strong> ({{ act.employee_department or 'Staff' }}) {{ act.event_type }}ed lure in <em>{{ act.campaign_name }}</em>
+                                        {% set ev_labels = {
+                                            'open': 'opened simulation email in',
+                                            'click': 'clicked phishing link in',
+                                            'submit': 'submitted credentials in',
+                                            'report': 'reported suspicious email in',
+                                            'training_complete': 'completed micro-training for',
+                                            'sent': 'received simulation email in'
+                                        } %}
+                                        <strong>{{ act.employee_name or 'Recipient' }}</strong> ({{ act.employee_department or 'Staff' }}) {{ ev_labels.get(act.event_type, (act.event_type | replace('_', ' ')) ~ ' in') }} <em>{{ act.campaign_name }}</em>
                                     {% else %}
                                         Drill <strong>{{ act.campaign_name }}</strong> created by {{ act.owner_name or 'Security Lead' }}
                                     {% endif %}
@@ -1168,12 +1176,15 @@
                             <!-- Footer actions -->
                             <div class="campaign-card-footer">
                                 {% if st_group == 'draft' %}
-                                <a href="/new-campaign?id={{ camp.id }}" class="btn btn-sm btn-secondary card-continue-btn">Continue setup</a>
+                                <div class="card-actions-left">
+                                    <a href="/new-campaign?id={{ camp.id }}" class="btn btn-sm btn-secondary card-continue-btn">Continue setup</a>
+                                </div>
                                 {% else %}
                                 <div class="card-actions-left">
                                     <a href="/campaign-report/{{ camp.id }}" class="btn btn-sm btn-secondary">Open report</a>
                                     <a href="/campaign-emails/{{ camp.id }}" class="btn btn-sm btn-tertiary card-preview-link" title="Open safe mailbox & email preview">Preview</a>
                                 </div>
+                                {% endif %}
                                 <div class="row-menu-wrapper">
                                     <button type="button" class="btn btn-sm btn-tertiary" onclick="toggleCampaignRowMenu(event, 'grid-menu-{{ camp.id }}')" aria-label="Campaign options">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
@@ -1189,7 +1200,6 @@
                                         </form>
                                     </div>
                                 </div>
-                                {% endif %}
                             </div>
                         </div>
                         {% endfor %}
