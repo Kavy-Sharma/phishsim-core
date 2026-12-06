@@ -5925,11 +5925,11 @@ def campaigns_page():
     # Saved view counts
     counts = {
         "all": len(campaigns),
-        "running": sum(1 for c in campaigns if str(c.get("status") or "").lower() in ("launching", "running", "in_progress")),
+        "running": sum(1 for c in campaigns if not is_campaign_finished(c) and str(c.get("status") or "").lower() in ("launched", "launching", "running", "in_progress")),
         "needs_attention": sum(1 for c in campaigns if is_campaign_finished(c) and float(c.get("click_rate") or 0.0) > 20.0),
         "finished": sum(1 for c in campaigns if is_campaign_finished(c)),
-        "scheduled": sum(1 for c in campaigns if str(c.get("status") or "").lower() == "scheduled"),
-        "draft": sum(1 for c in campaigns if str(c.get("status") or "").lower() == "draft")
+        "scheduled": sum(1 for c in campaigns if not is_campaign_finished(c) and str(c.get("status") or "").lower() == "scheduled"),
+        "draft": sum(1 for c in campaigns if not is_campaign_finished(c) and str(c.get("status") or "").lower() == "draft")
     }
 
     return render_template(

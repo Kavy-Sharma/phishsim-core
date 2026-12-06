@@ -22,11 +22,11 @@
             </p>
         </div>
         <div class="page-header-actions dash-header-actions">
-            <button type="button" class="btn btn-secondary" id="btn-open-compare" onclick="handleOpenCompareModal()" disabled title="Select two finished campaigns to compare side by side">
+            <button type="button" class="btn btn-secondary dash-header-secondary-btn" id="btn-open-compare" onclick="handleOpenCompareModal()" disabled title="Select two finished campaigns to compare side by side" style="white-space:nowrap;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1"></rect><rect x="14" y="3" width="7" height="18" rx="1"></rect></svg>
                 <span id="compare-btn-text">Compare (select 2)</span>
             </button>
-            <a href="/new-campaign" class="btn btn-primary" id="btn-create-campaign">
+            <a href="/new-campaign" class="btn btn-primary" id="btn-create-campaign" style="white-space:nowrap;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 <span>New campaign</span>
             </a>
@@ -86,10 +86,10 @@
 
             <!-- View Toggle: List / Grid -->
             <div class="view-toggle-segmented" role="radiogroup" aria-label="Campaign view layout">
-                <button type="button" class="view-toggle-btn active" id="view-toggle-list" role="radio" aria-checked="true" tabindex="0" onclick="setCampaignsView('list')" title="List view" aria-label="List view">
+                <button type="button" class="view-toggle-btn" id="view-toggle-list" role="radio" aria-checked="false" tabindex="-1" onclick="setCampaignsView('list')" title="List view" aria-label="List view">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
                 </button>
-                <button type="button" class="view-toggle-btn" id="view-toggle-grid" role="radio" aria-checked="false" tabindex="-1" onclick="setCampaignsView('grid')" title="Grid view" aria-label="Grid view">
+                <button type="button" class="view-toggle-btn active" id="view-toggle-grid" role="radio" aria-checked="true" tabindex="0" onclick="setCampaignsView('grid')" title="Grid view" aria-label="Grid view">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
                 </button>
             </div>
@@ -115,8 +115,8 @@
          ═══════════════════════════════════════════════════════════════ -->
     <div class="campaigns-view-container">
 
-        <!-- LIST VIEW (Default Active) -->
-        <div class="campaigns-view-pane" id="pane-view-list">
+        <!-- LIST VIEW -->
+        <div class="campaigns-view-pane hidden" id="pane-view-list">
             <div class="app-table-wrapper">
                 <table class="app-table" id="campaigns-table">
                     <caption class="sr-only">Phishing Simulation Campaigns</caption>
@@ -149,10 +149,11 @@
                             {% set c_rr = c.report_rate or 0.0 %}
                             {% set c_or = c.open_rate or 0.0 %}
 
+                            {% set norm_status = 'finished' if is_fin else ('running' if c_st in ('launched', 'launching', 'running', 'in_progress') else c_st) %}
                             <tr class="campaign-row" 
                                 data-id="{{ c.id }}"
                                 data-name="{{ c.name | lower }}"
-                                data-status="{{ 'finished' if is_fin else c_st }}"
+                                data-status="{{ norm_status }}"
                                 data-is-finished="{{ '1' if is_fin else '0' }}"
                                 data-click-rate="{{ c_cr }}"
                                 data-report-rate="{{ c_rr }}"
@@ -224,8 +225,8 @@
             </div>
         </div>
 
-        <!-- GRID VIEW (Starts with .hidden) -->
-        <div class="campaigns-view-pane hidden" id="pane-view-grid" style="display:none;">
+        <!-- GRID VIEW (Default) -->
+        <div class="campaigns-view-pane" id="pane-view-grid">
             <div class="campaigns-grid-container" id="campaigns-grid-body">
                 {% if campaigns and campaigns | length > 0 %}
                     {% for c in campaigns %}
@@ -237,10 +238,11 @@
                     {% set c_cr = c.click_rate or 0.0 %}
                     {% set c_rr = c.report_rate or 0.0 %}
 
+                    {% set norm_status = 'finished' if is_fin else ('running' if c_st in ('launched', 'launching', 'running', 'in_progress') else c_st) %}
                     <div class="card campaign-grid-card"
                          data-id="{{ c.id }}"
                          data-name="{{ c.name | lower }}"
-                         data-status="{{ 'finished' if is_fin else c_st }}"
+                         data-status="{{ norm_status }}"
                          data-is-finished="{{ '1' if is_fin else '0' }}"
                          data-click-rate="{{ c_cr }}"
                          data-report-rate="{{ c_rr }}"
@@ -453,28 +455,32 @@
             if (btnList) { btnList.classList.remove('active'); btnList.setAttribute('aria-checked', 'false'); }
             if (btnGrid) { btnGrid.classList.add('active'); btnGrid.setAttribute('aria-checked', 'true'); }
             listPane.classList.add('hidden');
+            listPane.style.display = 'none';
             gridPane.classList.remove('hidden');
+            gridPane.style.display = '';
             gridPane.style.opacity = '1';
             try { localStorage.setItem('phishsim_campaigns_view', 'grid'); } catch(e){}
         } else {
             if (btnGrid) { btnGrid.classList.remove('active'); btnGrid.setAttribute('aria-checked', 'false'); }
             if (btnList) { btnList.classList.add('active'); btnList.setAttribute('aria-checked', 'true'); }
             gridPane.classList.add('hidden');
+            gridPane.style.display = 'none';
             listPane.classList.remove('hidden');
+            listPane.style.display = '';
             listPane.style.opacity = '1';
             try { localStorage.setItem('phishsim_campaigns_view', 'list'); } catch(e){}
         }
     };
 
-    // Restore saved view preference
+    // Restore saved view preference (default to Grid)
     try {
         const savedView = localStorage.getItem('phishsim_campaigns_view');
-        if (savedView === 'grid') {
-            setCampaignsView('grid');
-        } else {
+        if (savedView === 'list') {
             setCampaignsView('list');
+        } else {
+            setCampaignsView('grid');
         }
-    } catch(e){}
+    } catch(e){ setCampaignsView('grid'); }
 
     // ── 2. Saved Views Filter ─────────────────────────────────────────
     window.setSavedView = function(viewKey, btn) {
