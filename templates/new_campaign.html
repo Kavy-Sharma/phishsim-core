@@ -398,7 +398,7 @@
                     <button type="button" class="people-tab-btn" id="ptab-osint" onclick="switchPeopleTab('osint')">
                         <i class="ti ti-radar"></i>
                         <span>OSINT discovery</span>
-                        <span class="badge badge-warning" style="font-size: 10px;">Pro</span>
+                        <span class="badge badge-info" style="font-size: 10px;">Beta</span>
                     </button>
                 </div>
 
@@ -483,15 +483,15 @@
                     </div>
                 </div>
 
-                <!-- TAB 4: OSINT DISCOVERY (PRO) -->
+                <!-- TAB 4: OSINT DISCOVERY (BETA) -->
                 <div class="people-tab-pane" id="pane-people-osint" style="display: none;">
                     <div class="card" style="padding: 1.5rem;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <h4 style="margin: 0; font-size: 14px; font-weight: 700;">OSINT Target Discovery</h4>
-                            <span class="badge badge-warning">Pro</span>
+                            <h4 style="margin: 0; font-size: 14px; font-weight: 700;">OSINT Email Finder</h4>
+                            <span class="badge badge-info">Beta</span>
                         </div>
                         <p class="text-muted" style="margin: 0 0 12px; font-size: 12px; line-height: 1.5;">
-                            Scan public pages on the target company website (<code>/</code>, <code>/contact</code>, <code>/about</code>, <code>/team</code>) to extract publicly listed corporate email addresses.
+                            Try scanning public pages on a company website (<code>/</code>, <code>/contact</code>, <code>/about</code>, <code>/team</code>) for publicly listed email addresses. Note: sites that hide emails behind forms or JavaScript may return 0 results.
                         </p>
                         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                             <input type="text"
@@ -603,6 +603,10 @@
                             <span class="detail-value" id="rev-delivery-mode">—</span>
                         </div>
                         <div class="review-detail-item">
+                            <span class="detail-label">Format &amp; intent</span>
+                            <span class="detail-value" id="rev-email-variant">Standard Corporate</span>
+                        </div>
+                        <div class="review-detail-item">
                             <span class="detail-label">Dispatch schedule</span>
                             <span class="detail-value" id="rev-schedule">Run once</span>
                         </div>
@@ -617,11 +621,11 @@
                     </div>
                 </div>
 
-                <!-- 3 Sample Emails Breakdown with Educational Notes -->
+                <!-- Email Format & Intent Selector -->
                 <div class="card review-samples-card" style="margin-top: 1.5rem;">
                     <div class="samples-header">
-                        <h3 class="review-card-title" style="margin: 0;">Pretext psychology &amp; educational breakdown</h3>
-                        <span class="text-muted" style="font-size: 12px;">3 sample variants demonstrating human exploitation levers</span>
+                        <h3 class="review-card-title" style="margin: 0;">Choose email format &amp; intent</h3>
+                        <span class="text-muted" style="font-size: 12px;">Click a style below — updates live preview and AI email generation</span>
                     </div>
 
                     <div class="sample-emails-stack" id="sample-emails-container">
@@ -907,6 +911,7 @@
     let currentScenario = '{{ campaign.scenario_type if campaign and campaign.scenario_type else "it_reset" }}';
     let currentDeliveryMode = '{{ campaign.delivery_mode if campaign and campaign.delivery_mode else "preview" }}';
     let currentSchedule = '{{ campaign.schedule_frequency if campaign and campaign.schedule_frequency else "once" }}';
+    let currentEmailVariant = '{{ campaign.email_variant if campaign and campaign.email_variant else "standard" }}';
     let validTargets = [];
     let problemTargets = [];
     let inspectedScenarioKey = null;
@@ -1275,7 +1280,16 @@
             const psychEl = document.getElementById('prev-psychology');
             const avatarEl = document.getElementById('prev-avatar');
 
-            if (subjectEl) subjectEl.textContent = sc.sample_subject;
+            let previewSubject = sc.sample_subject;
+            let previewBody = sc.sample_body;
+            if (currentEmailVariant === 'followup') {
+                previewSubject = `Reminder: ${sc.sample_subject}`;
+                previewBody = `Second notification: ${sc.sample_body} Verification will be locked if no response is logged within 60 minutes.`;
+            } else if (currentEmailVariant === 'mobile') {
+                previewSubject = `[URGENT] ${sc.sample_subject}`;
+                previewBody = `Immediate action required: Please confirm your ${cleanDomain} account on your mobile or workstation device now.`;
+            }
+            if (subjectEl) subjectEl.textContent = previewSubject;
 
             // Sender line (e.g. "IT Service Desk <support@company.com>")
             const sampleSender = sc.sample_sender.replace('{domain}', cleanDomain);
@@ -1298,7 +1312,7 @@
                 }
             }
 
-            if (bodyEl) bodyEl.textContent = sc.sample_body;
+            if (bodyEl) bodyEl.textContent = previewBody;
             if (ctaBtn) ctaBtn.textContent = sc.cta_text || "Verify Credentials";
             if (psychEl) psychEl.textContent = sc.psychology;
 
@@ -1896,61 +1910,103 @@
             }
         }
 
-        // Render 3 Sample Emails Breakdown with Educational Notes
+        window.selectEmailVariant = function(variant) {
+            if ((variant === 'followup' || variant === 'mobile') && !isUserPro) {
+                notify("Escalated Follow-up and Mobile Compact formats are Pro features. Upgrade to Pro to unlock all AI email variants.", "warning");
+                return;
+            }
+            currentEmailVariant = variant;
+            updateLivePreview();
+            updateReviewSummary();
+            triggerAutosave();
+        };
+
+        const revVariant = document.getElementById('rev-email-variant');
+        if (revVariant) {
+            const varLabels = {
+                'standard': 'Standard Corporate',
+                'followup': 'Escalated Follow-up (Pro)',
+                'mobile': 'Mobile Compact Alert (Pro)'
+            };
+            revVariant.textContent = varLabels[currentEmailVariant] || 'Standard Corporate';
+        }
+
+        // Render Interactive Email Format & Intent Selector Cards
         const samplesContainer = document.getElementById('sample-emails-container');
         if (samplesContainer) {
             const cleanD = domainVal.replace(/^https?:\/\//, '').split('/')[0];
             const senderSample = sc.sample_sender.replace('{domain}', cleanD);
 
-            samplesContainer.innerHTML = `
-                <div class="sample-email-card card">
-                    <div class="sample-card-header">
-                        <span class="sample-variant-badge">Primary Variant</span>
-                        <h4 class="sample-variant-title">${escapeHtml(sc.sample_subject)}</h4>
-                    </div>
-                    <p class="sample-variant-body text-muted" style="margin: 6px 0 10px; font-size: 13px;">${escapeHtml(sc.sample_body)}</p>
-                    <div class="sample-variant-meta">
-                        <span><strong>Sender:</strong> ${escapeHtml(senderSample)}</span>
-                        <span><strong>Trigger:</strong> Urgency &middot; Routine Action</span>
-                    </div>
-                    <div class="edu-note-box">
-                        <i class="ti ti-bulb"></i>
-                        <span><strong>Why it works:</strong> ${escapeHtml(sc.psychology)}</span>
-                    </div>
-                </div>
+            const variants = [
+                {
+                    key: 'standard',
+                    badge: 'Standard Corporate',
+                    tierBadge: '<span class="badge badge-info" style="font-size:10px;">Included</span>',
+                    title: sc.sample_subject,
+                    body: sc.sample_body,
+                    sender: senderSample,
+                    trigger: 'Urgency &middot; Routine Action',
+                    why: sc.psychology
+                },
+                {
+                    key: 'followup',
+                    badge: 'Escalated Follow-up',
+                    tierBadge: '<span class="badge badge-warning" style="font-size:10px;">Pro</span>',
+                    title: `Reminder: ${sc.sample_subject}`,
+                    body: 'Second notification regarding pending action. Verification will be locked if no response is logged within 60 minutes.',
+                    sender: `Security Operations <compliance@${cleanD}>`,
+                    trigger: 'Escalated Deadline Pressure',
+                    why: 'Creates heightened compliance anxiety to bypass analytical scrutiny.'
+                },
+                {
+                    key: 'mobile',
+                    badge: 'Mobile Compact Alert',
+                    tierBadge: '<span class="badge badge-warning" style="font-size:10px;">Pro</span>',
+                    title: `[URGENT] ${sc.sample_subject}`,
+                    body: 'Immediate attention required. Please complete account confirmation on your mobile or workstation device.',
+                    sender: `Internal Portal <notifications@${cleanD}>`,
+                    trigger: 'On-the-go Reflex',
+                    why: 'Exploits rapid on-the-go notifications where sender headers are truncated.'
+                }
+            ];
 
-                <div class="sample-email-card card">
-                    <div class="sample-card-header">
-                        <span class="sample-variant-badge">Alternate Follow-up</span>
-                        <h4 class="sample-variant-title">Reminder: ${escapeHtml(sc.sample_subject)}</h4>
-                    </div>
-                    <p class="sample-variant-body text-muted" style="margin: 6px 0 10px; font-size: 13px;">Second notification regarding pending action. Verification will be locked if no response is logged within 60 minutes.</p>
-                    <div class="sample-variant-meta">
-                        <span><strong>Sender:</strong> Security Operations &lt;compliance@${escapeHtml(cleanD)}&gt;</span>
-                        <span><strong>Trigger:</strong> Escalated Deadline Pressure</span>
-                    </div>
-                    <div class="edu-note-box">
-                        <i class="ti ti-bulb"></i>
-                        <span><strong>Why it works:</strong> Creates heightened compliance anxiety to bypass analytical scrutiny.</span>
-                    </div>
-                </div>
+            samplesContainer.innerHTML = variants.map(v => {
+                const isSelected = currentEmailVariant === v.key;
+                const borderStyle = isSelected
+                    ? 'border: 2px solid var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);'
+                    : 'border: 1px solid var(--border-default); cursor: pointer;';
+                const selectedPill = isSelected
+                    ? '<span style="font-size:11px;font-weight:700;color:var(--primary);display:inline-flex;align-items:center;gap:4px;"><i class="ti ti-circle-check-filled"></i> Selected</span>'
+                    : '<span class="text-muted" style="font-size:11px;">Click to select</span>';
 
-                <div class="sample-email-card card">
-                    <div class="sample-card-header">
-                        <span class="sample-variant-badge">Mobile Compact Variant</span>
-                        <h4 class="sample-variant-title">[URGENT] ${escapeHtml(sc.sample_subject)}</h4>
+                return `
+                    <div class="sample-email-card card email-variant-card ${isSelected ? 'selected' : ''}"
+                         data-variant="${v.key}"
+                         role="radio"
+                         aria-checked="${isSelected ? 'true' : 'false'}"
+                         tabindex="0"
+                         onclick="selectEmailVariant('${v.key}')"
+                         style="cursor: pointer; transition: all 0.2s ease; ${borderStyle}">
+                        <div class="sample-card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <span class="sample-variant-badge">${v.badge}</span>
+                                ${v.tierBadge}
+                            </div>
+                            ${selectedPill}
+                        </div>
+                        <h4 class="sample-variant-title" style="margin-top:8px;">${escapeHtml(v.title)}</h4>
+                        <p class="sample-variant-body text-muted" style="margin: 6px 0 10px; font-size: 13px;">${escapeHtml(v.body)}</p>
+                        <div class="sample-variant-meta">
+                            <span><strong>Sender:</strong> ${escapeHtml(v.sender)}</span>
+                            <span><strong>Trigger:</strong> ${v.trigger}</span>
+                        </div>
+                        <div class="edu-note-box">
+                            <i class="ti ti-bulb"></i>
+                            <span><strong>Why it works:</strong> ${escapeHtml(v.why)}</span>
+                        </div>
                     </div>
-                    <p class="sample-variant-body text-muted" style="margin: 6px 0 10px; font-size: 13px;">Immediate attention required. Please complete account confirmation on your mobile or workstation device.</p>
-                    <div class="sample-variant-meta">
-                        <span><strong>Sender:</strong> Internal Portal &lt;notifications@${escapeHtml(cleanD)}&gt;</span>
-                        <span><strong>Trigger:</strong> On-the-go Reflex</span>
-                    </div>
-                    <div class="edu-note-box">
-                        <i class="ti ti-bulb"></i>
-                        <span><strong>Why it works:</strong> Exploits rapid on-the-go notifications where sender headers are truncated.</span>
-                    </div>
-                </div>
-            `;
+                `;
+            }).join('');
         }
     }
 
@@ -2010,6 +2066,7 @@
             company_domain: domainVal,
             scenario: currentScenario,
             delivery_mode: currentDeliveryMode,
+            email_variant: currentEmailVariant,
             schedule_frequency: currentSchedule,
             recipients: validTargets,
             confirm_send: confirmVal

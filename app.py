@@ -6030,6 +6030,26 @@ def _normalize_delivery_mode(requested_mode: str | None, fallback: str = "previe
     return normalized if normalized in valid else fallback
 
 
+def _ensure_email_variant_column(cursor) -> None:
+    """Lazily ensure campaigns.email_variant exists without breaking older schemas."""
+    try:
+        cursor.execute("SHOW COLUMNS FROM campaigns LIKE 'email_variant'")
+        if not cursor.fetchone():
+            cursor.execute("ALTER TABLE campaigns ADD COLUMN email_variant VARCHAR(32) DEFAULT 'standard'")
+    except Exception:
+        pass
+
+
+def _normalize_email_variant(raw_variant: str | None, is_pro_user: bool) -> str:
+    """Normalize email_variant and gate Pro-only variants cleanly."""
+    v = (raw_variant or "standard").strip().lower()
+    if v not in ("standard", "followup", "mobile"):
+        v = "standard"
+    if v in ("followup", "mobile") and not is_pro_user:
+        return "standard"
+    return v
+
+
 @app.route("/api/campaign/create", methods=["POST"])
 @csrf.exempt
 @login_required
@@ -6056,6 +6076,8 @@ def api_campaign_create():
     domain = normalize_domain(data.get("company_domain") or user.get("company_domain") or email_domain(user.get("email")) or "company.com")
     scenario = (data.get("scenario") or data.get("scenario_type") or "it_reset").strip()
     delivery_mode = _normalize_delivery_mode(data.get("delivery_mode"), "preview")
+    is_pro_user = (user.get("role") == "admin") or bool(user.get("is_pro")) or (user.get("plan") == "pro")
+    email_variant = _normalize_email_variant(data.get("email_variant"), is_pro_user)
     schedule_frequency = (data.get("schedule_frequency") or "once").strip().lower()
     if schedule_frequency not in ("once", "daily", "weekly", "monthly"):
         schedule_frequency = "once"
@@ -6081,15 +6103,16 @@ def api_campaign_create():
                     "error": "Free tier is limited to 3 campaigns. Upgrade to PRO for unlimited campaigns."
                 }), 403
 
+        _ensure_email_variant_column(cursor)
         if campaign_id is not None:
             cursor.execute(
                 """
                 UPDATE campaigns
                 SET name = %s, company_domain = %s, scenario_type = %s,
-                    delivery_mode = %s, schedule_frequency = %s, scheduled_at = %s
+                    delivery_mode = %s, schedule_frequency = %s, scheduled_at = %s, email_variant = %s
                 WHERE id = %s AND user_id = %s
                 """,
-                (name, domain, scenario, delivery_mode, schedule_frequency, scheduled_at, campaign_id, user["id"]),
+                (name, domain, scenario, delivery_mode, schedule_frequency, scheduled_at, email_variant, campaign_id, user["id"]),
             )
             if cursor.rowcount == 0:
                 cursor.execute("SELECT id FROM campaigns WHERE id = %s AND user_id = %s", (campaign_id, user["id"]))
@@ -6100,10 +6123,10 @@ def api_campaign_create():
             cursor.execute(
                 """
                 INSERT INTO campaigns
-                    (name, company_domain, scenario_type, status, user_id, delivery_mode, schedule_frequency, scheduled_at)
-                VALUES (%s, %s, %s, 'draft', %s, %s, %s, %s)
+                    (name, company_domain, scenario_type, status, user_id, delivery_mode, schedule_frequency, scheduled_at, email_variant)
+                VALUES (%s, %s, %s, 'draft', %s, %s, %s, %s, %s)
                 """,
-                (name, domain, scenario, user["id"], delivery_mode, schedule_frequency, scheduled_at),
+                (name, domain, scenario, user["id"], delivery_mode, schedule_frequency, scheduled_at, email_variant),
             )
             campaign_id = cursor.lastrowid
 
@@ -6153,6 +6176,7 @@ def api_campaign_create():
             "domain": domain,
             "scenario": scenario,
             "delivery_mode": delivery_mode,
+            "email_variant": email_variant,
         })
     except Exception as exc:
         db.rollback()
@@ -6180,11 +6204,25 @@ def api_osint_discover():
 
     # SSRF guard: block private, loopback, or link-local IP targets
     try:
-        addr_infos = socket.getaddrinfo(domain, None)
+        addr_infos = socket.getaddrinfo(domain, 443, type=socket.SOCK_STREAM)
+        has_public_ip = False
         for info in addr_infos:
-            ip_obj = ipaddress.ip_address(info[4][0])
-            if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved or ip_obj.is_multicast:
-                return jsonify({"success": False, "error": "Cannot scan private or internal network addresses."}), 400
+            raw_ip = info[4][0].split("%")[0]
+            ip_obj = ipaddress.ip_address(raw_ip)
+            is_bad = (
+                ip_obj.is_loopback
+                or ip_obj.is_link_local
+                or ip_obj.is_multicast
+                or ip_obj.is_unspecified
+            )
+            if isinstance(ip_obj, ipaddress.IPv4Address):
+                is_bad = is_bad or ip_obj.is_private
+            else:
+                is_bad = is_bad or (ip_obj in ipaddress.IPv6Network("fc00::/7"))
+            if not is_bad:
+                has_public_ip = True
+        if not has_public_ip:
+            return jsonify({"success": False, "error": "Cannot scan private or internal network addresses."}), 400
     except socket.gaierror:
         return jsonify({"success": False, "error": f"Could not resolve domain '{domain}'. Check spelling."}), 400
 
@@ -7709,7 +7747,8 @@ def process_campaign_background(campaign_id):
                 "company_tone": company_profile.get("writing_tone", "")
             }
             
-            cache_key = (campaign["scenario_type"], department, title)
+            email_variant = campaign.get("email_variant") or "standard"
+            cache_key = (campaign["scenario_type"], department, title, email_variant)
             if cache_key not in generation_cache:
                 template_context = emp_context.copy()
                 template_context["name"] = "{employee_name}"
@@ -7717,7 +7756,8 @@ def process_campaign_background(campaign_id):
                     template_context, 
                     campaign["scenario_type"],
                     target_domain=campaign.get("company_domain"),
-                    urgency_level=campaign.get("urgency_level", "medium")
+                    urgency_level=campaign.get("urgency_level", "medium"),
+                    email_variant=email_variant,
                 )
 
             email_data = generation_cache[cache_key].copy()

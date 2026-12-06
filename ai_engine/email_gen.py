@@ -448,6 +448,7 @@ def generate_phishing_email(
     scenario: str,
     target_domain: str | None = None,
     urgency_level: str | None = None,
+    email_variant: str = "standard",
 ) -> dict:
     """
     Generate a realistic phishing email for security awareness training.
@@ -457,13 +458,22 @@ def generate_phishing_email(
         scenario:         scenario descriptor (e.g. 'it_alert', 'hr_update')
         target_domain:    override for the target company domain
         urgency_level:    'low' | 'medium' | 'high'
+        email_variant:    'standard' | 'followup' | 'mobile'
 
     Returns:
         dict: {subject, sender_name, body_html, educational_breakdown, duration_ms}
     """
+    variant = (email_variant or "standard").strip().lower()
+    if variant not in ("standard", "followup", "mobile"):
+        variant = "standard"
+
     if client is None:
         print("[email_gen] OPENROUTER_API_KEY not configured — using static fallback.")
         fb = fallback_email(employee_profile, scenario)
+        if variant == "followup":
+            fb["subject"] = f"Reminder: {fb.get('subject', 'Action Required')}"
+        elif variant == "mobile":
+            fb["subject"] = f"[URGENT] {fb.get('subject', 'Action Required')}"
         fb["duration_ms"] = 0
         return fb
 
@@ -477,6 +487,23 @@ def generate_phishing_email(
     t_domain = target_domain or employee_profile.get("company_name") or "company.com"
     u_level  = urgency_level or "high"
 
+    variant_directives = {
+        "standard": (
+            "Format & Intent: Standard Corporate — balanced, realistic branded corporate notice "
+            "with 3-4 short paragraphs and a clear call-to-action."
+        ),
+        "followup": (
+            "Format & Intent: Escalated Follow-up — prefix subject with 'Reminder:' or 'Final Notice:', "
+            "frame as a second notification warning that access or verification will be locked within 60 minutes "
+            "if no action is taken."
+        ),
+        "mobile": (
+            "Format & Intent: Mobile Compact Alert — prefix subject with '[URGENT]', keep body_text extra short "
+            "(2 brief paragraphs, under 55 words total) like an on-the-go mobile notification where sender headers are truncated."
+        ),
+    }
+    variant_instruction = variant_directives[variant]
+
     # Ask for PLAIN TEXT body — plain text inside a JSON string never has
     # escaping issues. HTML tags in JSON strings break json.loads() because
     # models emit unescaped < > " characters. We convert to HTML ourselves.
@@ -486,7 +513,8 @@ def generate_phishing_email(
         "urgency, authority, believability, obfuscation, personalization.\n"
         f"Recipient: {recipient_name} | Department: {recipient_dept} | "
         f"Domain: {t_domain} | Urgency: {u_level}\n"
-        f"Scenario: {scenario}\n\n"
+        f"Scenario: {scenario}\n"
+        f"{variant_instruction}\n\n"
         "You must respond with ONLY a single JSON object. No markdown formatting (like ```json), "
         "no explanation, and no HTML tags inside the JSON string values. "
         "The JSON response schema must be exactly:\n"
