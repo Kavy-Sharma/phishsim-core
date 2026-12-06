@@ -194,7 +194,7 @@
                                 <div class="mode-info">
                                     <div class="mode-title-row">
                                         <span class="mode-title">Live send</span>
-                                        <span class="badge badge-warning">Pro &middot; Real inboxes</span>
+                                        <span class="badge badge-success">Up to 5 free &middot; Pro unlimited</span>
                                     </div>
                                     <span class="mode-desc">Dispatches to real workforce inboxes. Requires explicit authorization and confirmation typing.</span>
                                 </div>
@@ -912,6 +912,7 @@
     let currentDeliveryMode = '{{ campaign.delivery_mode if campaign and campaign.delivery_mode else "preview" }}';
     let currentSchedule = '{{ campaign.schedule_frequency if campaign and campaign.schedule_frequency else "once" }}';
     let currentEmailVariant = '{{ campaign.email_variant if campaign and campaign.email_variant else "standard" }}';
+    let currentCustomPrompt = {{ (campaign.custom_prompt if campaign and campaign.custom_prompt else '') | tojson }};
     let validTargets = [];
     let problemTargets = [];
     let inspectedScenarioKey = null;
@@ -1288,6 +1289,13 @@
             } else if (currentEmailVariant === 'mobile') {
                 previewSubject = `[URGENT] ${sc.sample_subject}`;
                 previewBody = `Immediate action required: Please confirm your ${cleanDomain} account on your mobile or workstation device now.`;
+            } else if (currentEmailVariant === 'custom') {
+                previewSubject = currentCustomPrompt
+                    ? `[AI Custom] ${sc.sample_subject}`
+                    : `Custom AI Directive (${sc.label})`;
+                previewBody = currentCustomPrompt
+                    ? `AI Directive: "${currentCustomPrompt}" — AI will craft a tailored ${cleanDomain} email following this exact tone and pretext.`
+                    : `Explain to PhishSim AI how you want this email written (tone, sender persona, pretext, deadline).`;
             }
             if (subjectEl) subjectEl.textContent = previewSubject;
 
@@ -1856,6 +1864,11 @@
             notify("Please add at least one recipient target to proceed. For preview-only mode, you can continue without recipients.", "warning");
             return;
         }
+        if (!isUserPro && currentDeliveryMode === 'live' && validTargets.length > 5) {
+            shakePane(2);
+            notify("Free tier Live send is limited to 5 recipients per campaign. Remove extra targets or upgrade to Pro for unlimited recipients.", "warning");
+            return;
+        }
         triggerAutosave();
         goToStep(3);
     };
@@ -1911,11 +1924,31 @@
         }
 
         window.selectEmailVariant = function(variant) {
-            if ((variant === 'followup' || variant === 'mobile') && !isUserPro) {
-                notify("Escalated Follow-up and Mobile Compact formats are Pro features. Upgrade to Pro to unlock all AI email variants.", "warning");
+            if ((variant === 'followup' || variant === 'mobile' || variant === 'custom') && !isUserPro) {
+                notify("Escalated Follow-up, Mobile Compact, and Custom AI Directive are Pro features. Upgrade to Pro to unlock all AI email variants.", "warning");
                 return;
             }
             currentEmailVariant = variant;
+            updateLivePreview();
+            updateReviewSummary();
+            triggerAutosave();
+        };
+
+        window.onCustomPromptInput = function(val) {
+            currentCustomPrompt = val;
+            if (currentEmailVariant !== 'custom' && isUserPro) {
+                currentEmailVariant = 'custom';
+            }
+            updateLivePreview();
+        };
+
+        window.applyCustomPromptPreset = function(text) {
+            if (!isUserPro) {
+                notify("Custom AI Directive is a Pro feature.", "warning");
+                return;
+            }
+            currentCustomPrompt = text;
+            currentEmailVariant = 'custom';
             updateLivePreview();
             updateReviewSummary();
             triggerAutosave();
@@ -1926,7 +1959,8 @@
             const varLabels = {
                 'standard': 'Standard Corporate',
                 'followup': 'Escalated Follow-up (Pro)',
-                'mobile': 'Mobile Compact Alert (Pro)'
+                'mobile': 'Mobile Compact Alert (Pro)',
+                'custom': 'Custom AI Directive (Pro)'
             };
             revVariant.textContent = varLabels[currentEmailVariant] || 'Standard Corporate';
         }
@@ -2006,7 +2040,58 @@
                         </div>
                     </div>
                 `;
-            }).join('');
+            }).join('') + (() => {
+                const isCustomSel = currentEmailVariant === 'custom';
+                const cBorder = isCustomSel
+                    ? 'border: 2px solid var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);'
+                    : 'border: 1px solid var(--border-default); cursor: pointer;';
+                const cPill = isCustomSel
+                    ? '<span style="font-size:11px;font-weight:700;color:var(--primary);display:inline-flex;align-items:center;gap:4px;"><i class="ti ti-circle-check-filled"></i> Selected</span>'
+                    : '<span class="text-muted" style="font-size:11px;">Click to select</span>';
+
+                return `
+                    <div class="sample-email-card card email-variant-card ${isCustomSel ? 'selected' : ''}"
+                         data-variant="custom"
+                         role="radio"
+                         aria-checked="${isCustomSel ? 'true' : 'false'}"
+                         tabindex="0"
+                         onclick="selectEmailVariant('custom')"
+                         style="cursor: pointer; transition: all 0.2s ease; ${cBorder}">
+                        <div class="sample-card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <span class="sample-variant-badge"><i class="ti ti-sparkles"></i> Custom AI Directive</span>
+                                <span class="badge badge-warning" style="font-size:10px;">Pro</span>
+                            </div>
+                            ${cPill}
+                        </div>
+                        <h4 class="sample-variant-title" style="margin-top:8px;">Explain to AI what you want</h4>
+                        <p class="text-muted" style="margin: 4px 0 10px; font-size: 12px;">
+                            Describe the exact pretext, sender persona, tone, or deadline you want PhishSim AI to craft.
+                        </p>
+                        <textarea id="custom-ai-prompt-input"
+                                  class="form-input"
+                                  rows="3"
+                                  onclick="event.stopPropagation();"
+                                  oninput="onCustomPromptInput(this.value)"
+                                  placeholder="e.g. Write an urgent Okta MFA migration notice from IT Helpdesk with a Friday 5pm deadline, friendly yet firm tone..."
+                                  style="width:100%;font-size:12.5px;resize:vertical;">${escapeHtml(currentCustomPrompt)}</textarea>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;" onclick="event.stopPropagation();">
+                            <button type="button" class="btn btn-sm btn-secondary" style="font-size:11px;padding:3px 9px;"
+                                    onclick="applyCustomPromptPreset('Urgent Okta MFA token migration notice from IT Security with a Friday 5pm deadline.')">
+                                Okta MFA migration
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" style="font-size:11px;padding:3px 9px;"
+                                    onclick="applyCustomPromptPreset('Q4 bonus & direct deposit verification from HR Payroll, polite corporate tone.')">
+                                Q4 bonus / payroll
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" style="font-size:11px;padding:3px 9px;"
+                                    onclick="applyCustomPromptPreset('Confidential executive request from the CEO asking for an urgent vendor wire confirmation.')">
+                                CEO wire check
+                            </button>
+                        </div>
+                    </div>
+                `;
+            })();
         }
     }
 
@@ -2018,6 +2103,16 @@
             if (warnEl) warnEl.style.display = 'block';
             shakePane(3);
             notify("Please add recipients before launching a live campaign.", "warning");
+            return;
+        }
+        if (!isUserPro && currentDeliveryMode === 'live' && validTargets.length > 5) {
+            shakePane(3);
+            notify("Free tier Live send is limited to 5 recipients per campaign. Upgrade to Pro for unlimited recipients.", "warning");
+            return;
+        }
+        if (currentEmailVariant === 'custom' && !currentCustomPrompt.trim()) {
+            shakePane(3);
+            notify("Please describe what you want in the Custom AI Directive box, or choose a preset format.", "warning");
             return;
         }
         if (warnEl) warnEl.style.display = 'none';
@@ -2067,6 +2162,7 @@
             scenario: currentScenario,
             delivery_mode: currentDeliveryMode,
             email_variant: currentEmailVariant,
+            custom_prompt: currentEmailVariant === 'custom' ? currentCustomPrompt : '',
             schedule_frequency: currentSchedule,
             recipients: validTargets,
             confirm_send: confirmVal

@@ -6031,11 +6031,14 @@ def _normalize_delivery_mode(requested_mode: str | None, fallback: str = "previe
 
 
 def _ensure_email_variant_column(cursor) -> None:
-    """Lazily ensure campaigns.email_variant exists without breaking older schemas."""
+    """Lazily ensure campaigns.email_variant and custom_prompt exist without breaking older schemas."""
     try:
         cursor.execute("SHOW COLUMNS FROM campaigns LIKE 'email_variant'")
         if not cursor.fetchone():
             cursor.execute("ALTER TABLE campaigns ADD COLUMN email_variant VARCHAR(32) DEFAULT 'standard'")
+        cursor.execute("SHOW COLUMNS FROM campaigns LIKE 'custom_prompt'")
+        if not cursor.fetchone():
+            cursor.execute("ALTER TABLE campaigns ADD COLUMN custom_prompt TEXT NULL")
     except Exception:
         pass
 
@@ -6043,9 +6046,9 @@ def _ensure_email_variant_column(cursor) -> None:
 def _normalize_email_variant(raw_variant: str | None, is_pro_user: bool) -> str:
     """Normalize email_variant and gate Pro-only variants cleanly."""
     v = (raw_variant or "standard").strip().lower()
-    if v not in ("standard", "followup", "mobile"):
+    if v not in ("standard", "followup", "mobile", "custom"):
         v = "standard"
-    if v in ("followup", "mobile") and not is_pro_user:
+    if v in ("followup", "mobile", "custom") and not is_pro_user:
         return "standard"
     return v
 
@@ -6078,6 +6081,7 @@ def api_campaign_create():
     delivery_mode = _normalize_delivery_mode(data.get("delivery_mode"), "preview")
     is_pro_user = (user.get("role") == "admin") or bool(user.get("is_pro")) or (user.get("plan") == "pro")
     email_variant = _normalize_email_variant(data.get("email_variant"), is_pro_user)
+    custom_prompt = (data.get("custom_prompt") or "").strip()[:800] if is_pro_user and email_variant == "custom" else None
     schedule_frequency = (data.get("schedule_frequency") or "once").strip().lower()
     if schedule_frequency not in ("once", "daily", "weekly", "monthly"):
         schedule_frequency = "once"
@@ -6085,6 +6089,13 @@ def api_campaign_create():
 
     if user.get("role") not in ("admin", "pro") and schedule_frequency != "once":
         return jsonify({"success": False, "error": "Upgrade to PRO to unlock recurring schedules."}), 403
+
+    raw_recipients = data.get("recipients") if isinstance(data.get("recipients"), list) else []
+    if not is_pro_user and delivery_mode == "smtp" and len(raw_recipients) > 5:
+        return jsonify({
+            "success": False,
+            "error": "Free tier Live send is limited to 5 recipients per campaign. Upgrade to Pro for unlimited recipients."
+        }), 403
 
     if delivery_mode == "mailtrap":
         safe_env = bool(os.getenv("MAILTRAP_USER", "").strip() and os.getenv("MAILTRAP_PASS", "").strip())
@@ -6109,10 +6120,11 @@ def api_campaign_create():
                 """
                 UPDATE campaigns
                 SET name = %s, company_domain = %s, scenario_type = %s,
-                    delivery_mode = %s, schedule_frequency = %s, scheduled_at = %s, email_variant = %s
+                    delivery_mode = %s, schedule_frequency = %s, scheduled_at = %s,
+                    email_variant = %s, custom_prompt = %s
                 WHERE id = %s AND user_id = %s
                 """,
-                (name, domain, scenario, delivery_mode, schedule_frequency, scheduled_at, email_variant, campaign_id, user["id"]),
+                (name, domain, scenario, delivery_mode, schedule_frequency, scheduled_at, email_variant, custom_prompt, campaign_id, user["id"]),
             )
             if cursor.rowcount == 0:
                 cursor.execute("SELECT id FROM campaigns WHERE id = %s AND user_id = %s", (campaign_id, user["id"]))
@@ -6123,10 +6135,10 @@ def api_campaign_create():
             cursor.execute(
                 """
                 INSERT INTO campaigns
-                    (name, company_domain, scenario_type, status, user_id, delivery_mode, schedule_frequency, scheduled_at, email_variant)
-                VALUES (%s, %s, %s, 'draft', %s, %s, %s, %s, %s)
+                    (name, company_domain, scenario_type, status, user_id, delivery_mode, schedule_frequency, scheduled_at, email_variant, custom_prompt)
+                VALUES (%s, %s, %s, 'draft', %s, %s, %s, %s, %s, %s)
                 """,
-                (name, domain, scenario, user["id"], delivery_mode, schedule_frequency, scheduled_at, email_variant),
+                (name, domain, scenario, user["id"], delivery_mode, schedule_frequency, scheduled_at, email_variant, custom_prompt),
             )
             campaign_id = cursor.lastrowid
 
@@ -7748,7 +7760,8 @@ def process_campaign_background(campaign_id):
             }
             
             email_variant = campaign.get("email_variant") or "standard"
-            cache_key = (campaign["scenario_type"], department, title, email_variant)
+            custom_prompt = campaign.get("custom_prompt") or ""
+            cache_key = (campaign["scenario_type"], department, title, email_variant, custom_prompt)
             if cache_key not in generation_cache:
                 template_context = emp_context.copy()
                 template_context["name"] = "{employee_name}"
@@ -7758,6 +7771,7 @@ def process_campaign_background(campaign_id):
                     target_domain=campaign.get("company_domain"),
                     urgency_level=campaign.get("urgency_level", "medium"),
                     email_variant=email_variant,
+                    custom_prompt=custom_prompt,
                 )
 
             email_data = generation_cache[cache_key].copy()

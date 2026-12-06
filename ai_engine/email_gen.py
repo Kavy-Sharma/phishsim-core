@@ -449,6 +449,7 @@ def generate_phishing_email(
     target_domain: str | None = None,
     urgency_level: str | None = None,
     email_variant: str = "standard",
+    custom_prompt: str | None = None,
 ) -> dict:
     """
     Generate a realistic phishing email for security awareness training.
@@ -458,14 +459,16 @@ def generate_phishing_email(
         scenario:         scenario descriptor (e.g. 'it_alert', 'hr_update')
         target_domain:    override for the target company domain
         urgency_level:    'low' | 'medium' | 'high'
-        email_variant:    'standard' | 'followup' | 'mobile'
+        email_variant:    'standard' | 'followup' | 'mobile' | 'custom'
+        custom_prompt:    optional user-authored directive when email_variant == 'custom'
 
     Returns:
         dict: {subject, sender_name, body_html, educational_breakdown, duration_ms}
     """
     variant = (email_variant or "standard").strip().lower()
-    if variant not in ("standard", "followup", "mobile"):
+    if variant not in ("standard", "followup", "mobile", "custom"):
         variant = "standard"
+    clean_custom = (custom_prompt or "").strip()[:800]
 
     if client is None:
         print("[email_gen] OPENROUTER_API_KEY not configured — using static fallback.")
@@ -474,6 +477,8 @@ def generate_phishing_email(
             fb["subject"] = f"Reminder: {fb.get('subject', 'Action Required')}"
         elif variant == "mobile":
             fb["subject"] = f"[URGENT] {fb.get('subject', 'Action Required')}"
+        elif variant == "custom" and clean_custom:
+            fb["subject"] = f"Action Required: {clean_custom[:60]}"
         fb["duration_ms"] = 0
         return fb
 
@@ -500,6 +505,11 @@ def generate_phishing_email(
         "mobile": (
             "Format & Intent: Mobile Compact Alert — prefix subject with '[URGENT]', keep body_text extra short "
             "(2 brief paragraphs, under 55 words total) like an on-the-go mobile notification where sender headers are truncated."
+        ),
+        "custom": (
+            f"Format & Intent: Custom AI Directive from security admin — follow these exact instructions for tone, pretext, and framing: {clean_custom}"
+            if clean_custom
+            else "Format & Intent: Standard Corporate — balanced, realistic branded corporate notice."
         ),
     }
     variant_instruction = variant_directives[variant]
