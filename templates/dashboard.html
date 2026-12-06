@@ -3,6 +3,39 @@
 {% block body_class %}dash-view{% endblock %}
 {% block content %}
 
+<style>
+  @keyframes dashTabEnter {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .dash-tab-pane.tab-entering {
+    animation: dashTabEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  body.dash-overview-mode .overview-extra-row {
+    display: none !important;
+  }
+  .campaign-row,
+  .campaign-card {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+  .campaign-card:hover {
+    transform: translateY(-2px);
+  }
+  .bulk-actions-bar {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+  tr.row-menu-open,
+  tr.row-menu-open .td-action,
+  .campaign-card.row-menu-open,
+  .row-menu-wrapper.row-menu-open {
+    position: relative;
+    z-index: 250 !important;
+  }
+  .row-dropdown-menu {
+    z-index: 300 !important;
+  }
+</style>
+
 <!-- ═══════════════════════════════════════════════════════════════
      DASHBOARD SKELETON (0 Cumulative Layout Shift, Matches Final Size)
      ═══════════════════════════════════════════════════════════════ -->
@@ -618,28 +651,6 @@
         </section>
 
         <!-- ═══════════════════════════════════════════════════════════
-             2.5 WEEKLY SUMMARY (Serif sentence strictly from displayed numbers)
-             ═══════════════════════════════════════════════════════════ -->
-        <section class="briefing-teaser-card card" id="weekly-briefing-teaser">
-            <div class="briefing-teaser-content">
-                <span class="briefing-teaser-label card-label">Your weekly summary</span>
-                <p class="briefing-teaser-headline editorial-voice" id="weekly-summary-serif-text">
-                    {% if has_campaigns %}
-                    In your baseline drills, {{ report_val }}% of employees reported the lure while {{ click_val }}% clicked.
-                    {% else %}
-                    Launch your first security drill to begin generating team resilience intelligence.
-                    {% endif %}
-                </p>
-            </div>
-            <div>
-                <a href="/briefing" class="btn btn-secondary">
-                    <span>Open briefing</span>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                </a>
-            </div>
-        </section>
-
-        <!-- ═══════════════════════════════════════════════════════════
              2.6 CAMPAIGNS SECTION (Preview in Overview Tab)
              ═══════════════════════════════════════════════════════════ -->
         <div id="overview-campaigns-container">
@@ -807,18 +818,6 @@
         </div>
         {% endif %}
 
-        <!-- Recent Drills Preview Banner linking to Campaigns Hub -->
-        <div class="dash-campaigns-preview-banner">
-            <div class="dash-camp-banner-text">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1"></rect><rect x="14" y="3" width="7" height="18" rx="1"></rect></svg>
-                <span><strong>Recent Drills Preview</strong> — Quick snapshot of your latest campaigns. Open the full Hub for deep filtering, search, and side-by-side comparison.</span>
-            </div>
-            <a href="/campaigns" class="btn btn-sm btn-secondary">
-                <span>Open Campaigns Hub</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5l7 7-7 7"></path></svg>
-            </a>
-        </div>
-
         <div class="section-header dash-section-header">
             <div class="dash-section-title-wrap">
                 <h2 class="section-title">Campaigns</h2>
@@ -923,7 +922,7 @@
                         </thead>
                         <tbody id="campaigns-table-body">
                             {% if campaigns and campaigns | length > 0 %}
-                                {% for camp in campaigns[:6] %}
+                                {% for camp in campaigns %}
                                 {% set sent_count = camp.emails_sent or 0 %}
                                 {% set total_emp = camp.employee_count or sent_count or 1 %}
                                 {% set opens_count = camp.opens or 0 %}
@@ -948,7 +947,7 @@
 
                                 {% set progress_pct = [((sent_count / total_emp * 100) | round | int), 100] | min if total_emp > 0 else 0 %}
 
-                                <tr class="campaign-row table-row-stagger td-clickable"
+                                <tr class="campaign-row table-row-stagger td-clickable {% if loop.index0 >= 6 %}overview-extra-row{% endif %}"
                                     data-id="{{ camp.id }}"
                                     data-name="{{ camp.name | lower }}"
                                     data-status-group="{{ st_group }}"
@@ -1024,12 +1023,10 @@
                                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                                     <button type="submit" class="btn btn-sm btn-tertiary dropdown-action-btn">Duplicate</button>
                                                 </form>
-                                                {% if st == 'draft' %}
                                                 <form action="/delete-campaign/{{ camp.id }}" method="POST" class="dropdown-action-form" onsubmit="handleDeleteSubmit(event, '{{ camp.name }}')">
                                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                                    <button type="submit" class="btn btn-sm btn-destructive dropdown-action-btn btn-danger-text">Delete draft</button>
+                                                    <button type="submit" class="btn btn-sm btn-destructive dropdown-action-btn btn-danger-text">Delete campaign</button>
                                                 </form>
-                                                {% endif %}
                                             </div>
                                         </div>
                                     </td>
@@ -1056,7 +1053,7 @@
             <div class="campaigns-view-pane hidden" id="pane-view-grid">
                 <div class="campaigns-grid-wrapper" id="campaigns-grid-container">
                     {% if campaigns and campaigns | length > 0 %}
-                        {% for camp in campaigns[:6] %}
+                        {% for camp in campaigns %}
                         {% set sent_count = camp.emails_sent or 0 %}
                         {% set total_emp = camp.employee_count or sent_count or 1 %}
                         {% set opens_count = camp.opens or 0 %}
@@ -1082,7 +1079,7 @@
                         {% set click_pct = ((clicks_count / sent_count * 100) | round | int) if sent_count > 0 else 0 %}
                         {% set report_pct = ((reports_count / sent_count * 100) | round | int) if sent_count > 0 else 0 %}
 
-                        <div class="campaign-card card {% if st_group == 'draft' %}is-draft{% endif %}"
+                        <div class="campaign-card card {% if st_group == 'draft' %}is-draft{% endif %} {% if loop.index0 >= 6 %}overview-extra-row{% endif %}"
                              data-id="{{ camp.id }}"
                              data-name="{{ camp.name | lower }}"
                              data-status-group="{{ st_group }}"
@@ -1186,6 +1183,10 @@
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <button type="submit" class="btn btn-sm btn-tertiary dropdown-action-btn">Duplicate</button>
                                         </form>
+                                        <form action="/delete-campaign/{{ camp.id }}" method="POST" class="dropdown-action-form" onsubmit="handleDeleteSubmit(event, '{{ camp.name }}')">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm btn-destructive dropdown-action-btn btn-danger-text">Delete campaign</button>
+                                        </form>
                                     </div>
                                 </div>
                                 {% endif %}
@@ -1197,9 +1198,9 @@
             </div>
 
             {% if campaigns and campaigns | length > 6 %}
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:14px;padding:12px 16px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-subtle);">
-                <span style="font-size:0.84rem;color:var(--text-secondary);">Showing latest 6 of {{ campaigns | length }} campaigns</span>
-                <a href="/campaigns" class="btn btn-sm btn-secondary">View all {{ campaigns | length }} campaigns &rarr;</a>
+            <div id="campaigns-footer-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:14px;padding:12px 16px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-subtle);">
+                <span id="campaigns-footer-count" style="font-size:0.84rem;color:var(--text-secondary);">Showing latest 6 of {{ campaigns | length }} campaigns</span>
+                <a id="campaigns-footer-btn" href="#campaigns" onclick="handleTabClick(event, 'campaigns')" class="btn btn-sm btn-secondary">View all {{ campaigns | length }} campaigns &rarr;</a>
             </div>
             {% endif %}
 
@@ -1221,6 +1222,7 @@
 <div class="bulk-actions-bar" id="bulk-actions-bar" role="toolbar" aria-label="Bulk actions">
     <span class="bulk-count-label" id="bulk-count-label">0 selected</span>
     <button type="button" class="btn btn-sm btn-secondary" onclick="handleBulkExport()">Export CSV</button>
+    <button type="button" class="btn btn-sm btn-destructive" onclick="handleBulkDelete()">Delete selected</button>
     <button type="button" class="btn btn-sm btn-tertiary" onclick="clearBulkSelection()">Cancel</button>
 </div>
 
@@ -1351,10 +1353,43 @@
         const panePeople = document.getElementById('tab-pane-people');
         const paneActivity = document.getElementById('tab-pane-activity');
 
-        if (paneOverview) paneOverview.style.display = (tabKey === 'overview') ? 'block' : 'none';
-        if (paneCampaigns) paneCampaigns.style.display = (tabKey === 'campaigns') ? 'block' : 'none';
-        if (panePeople) panePeople.style.display = (tabKey === 'people') ? 'block' : 'none';
-        if (paneActivity) paneActivity.style.display = (tabKey === 'activity') ? 'block' : 'none';
+        const panes = {
+            overview: paneOverview,
+            campaigns: paneCampaigns,
+            people: panePeople,
+            activity: paneActivity
+        };
+        Object.entries(panes).forEach(([k, el]) => {
+            if (!el) return;
+            if (k === tabKey) {
+                el.style.display = 'block';
+                el.classList.remove('tab-entering');
+                void el.offsetWidth;
+                el.classList.add('tab-entering');
+            } else {
+                el.style.display = 'none';
+                el.classList.remove('tab-entering');
+            }
+        });
+
+        document.body.classList.toggle('dash-overview-mode', tabKey === 'overview');
+
+        const footerCount = document.getElementById('campaigns-footer-count');
+        const footerBtn = document.getElementById('campaigns-footer-btn');
+        const totalCamps = {{ campaigns | length if campaigns else 0 }};
+        if (footerCount && footerBtn && totalCamps > 6) {
+            if (tabKey === 'overview') {
+                footerCount.textContent = `Showing latest 6 of ${totalCamps} campaigns`;
+                footerBtn.textContent = `View all ${totalCamps} campaigns \u2192`;
+                footerBtn.setAttribute('href', '#campaigns');
+                footerBtn.setAttribute('onclick', "handleTabClick(event, 'campaigns')");
+            } else {
+                footerCount.textContent = `Showing all ${totalCamps} campaigns`;
+                footerBtn.textContent = 'Open Campaigns Hub \u2192';
+                footerBtn.setAttribute('href', '/campaigns');
+                footerBtn.removeAttribute('onclick');
+            }
+        }
 
         // In Campaigns tab, move campaigns section to full width if not in overview
         const campSection = document.getElementById('campaigns-section');
@@ -2111,6 +2146,36 @@
         window.clearBulkSelection();
     };
 
+    window.handleBulkDelete = function() {
+        const ids = Array.from(selectedCampaignIds);
+        if (ids.length === 0) return;
+
+        const submitBulkDelete = () => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/delete-campaigns';
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'campaign_ids';
+            input.value = ids.join(',');
+            form.appendChild(input);
+            document.body.appendChild(form);
+            form.submit();
+        };
+
+        if (window.showConfirmDialog) {
+            window.showConfirmDialog({
+                title: `Delete ${ids.length} campaign${ids.length === 1 ? '' : 's'}?`,
+                message: `This will permanently delete ${ids.length} selected campaign${ids.length === 1 ? '' : 's'} and all associated recipients and telemetry.`,
+                confirmText: 'Delete selected',
+                isDestructive: true,
+                onConfirm: submitBulkDelete
+            });
+        } else if (confirm(`Delete ${ids.length} selected campaign(s)?`)) {
+            submitBulkDelete();
+        }
+    };
+
     // ── 12. Row Navigation ────────────────────────────────────────────
     window.handleRowNavigate = function(event, url) {
         if (event.target.closest('button, a, form, input, .row-dropdown-menu')) return;
@@ -2123,7 +2188,14 @@
         if (!menu) return;
         const isOpen = menu.style.display === 'block';
         document.querySelectorAll('.row-dropdown-menu').forEach(m => m.style.display = 'none');
-        menu.style.display = isOpen ? 'none' : 'block';
+        document.querySelectorAll('.row-menu-open').forEach(el => el.classList.remove('row-menu-open'));
+        if (!isOpen) {
+            menu.style.display = 'block';
+            const row = menu.closest('tr.campaign-row, .campaign-card');
+            const wrap = menu.closest('.row-menu-wrapper');
+            if (row) row.classList.add('row-menu-open');
+            if (wrap) wrap.classList.add('row-menu-open');
+        }
     };
 
     window.handleDeleteSubmit = function(event, campaignName) {
@@ -2133,11 +2205,11 @@
             window.showConfirmDialog({
                 title: 'Delete campaign?',
                 message: `This will permanently delete "${campaignName}" and all associated data.`,
-                confirmText: 'Delete draft',
+                confirmText: 'Delete campaign',
                 isDestructive: true,
                 onConfirm: () => form.submit()
             });
-        } else if (confirm(`Delete draft campaign "${campaignName}"?`)) {
+        } else if (confirm(`Delete campaign "${campaignName}"?`)) {
             form.submit();
         }
     };
