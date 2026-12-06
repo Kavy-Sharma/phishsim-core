@@ -4442,8 +4442,18 @@ def admin_save_settings():
 
 
 @app.route("/users", methods=["GET", "POST"])
-@admin_required
+@login_required
 def manage_users():
+    cur_user = current_user()
+    if request.method == "POST":
+        if session.get("is_demo") or not cur_user or cur_user.get("role") != "admin":
+            if request.is_json:
+                return jsonify({"success": False, "error": "Admin access required to modify users."}), 403
+            flash("Admin access required to modify users.", "error")
+            return redirect(url_for("dashboard"))
+    elif not cur_user or (cur_user.get("role") != "admin" and not session.get("is_demo")):
+        abort(403)
+
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
     try:
@@ -4503,14 +4513,24 @@ def manage_users():
             flash(f"{msg} Temporary password: {password}", "success")
             return redirect(url_for("manage_users"))
 
-        # GET: Fetch users with campaigns count and compute plan
-        cursor.execute("""
-            SELECT u.id, u.name, u.email, u.role, u.company_domain, u.email_verified,
-                   COALESCE(u.is_disabled, FALSE) AS is_disabled, u.created_at, u.last_login_at, u.pro_expires_at,
-                   (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) AS campaigns_count
-            FROM users u
-            ORDER BY u.id DESC
-        """)
+        # GET: Fetch users (demo sessions only see their own read-only demo account + team)
+        if session.get("is_demo"):
+            cursor.execute("""
+                SELECT u.id, u.name, u.email, u.role, u.company_domain, u.email_verified,
+                       COALESCE(u.is_disabled, FALSE) AS is_disabled, u.created_at, u.last_login_at, u.pro_expires_at,
+                       (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) AS campaigns_count
+                FROM users u
+                WHERE u.id = %s
+                ORDER BY u.id DESC
+            """, (cur_user["id"],))
+        else:
+            cursor.execute("""
+                SELECT u.id, u.name, u.email, u.role, u.company_domain, u.email_verified,
+                       COALESCE(u.is_disabled, FALSE) AS is_disabled, u.created_at, u.last_login_at, u.pro_expires_at,
+                       (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) AS campaigns_count
+                FROM users u
+                ORDER BY u.id DESC
+            """)
         users_raw = cursor.fetchall()
         users = []
         for u in users_raw:

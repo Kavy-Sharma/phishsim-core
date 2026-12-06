@@ -1131,8 +1131,10 @@ dialog .btn-destructive:active,
   padding: 8px 1.5rem;
   width: 100%;
   box-sizing: border-box;
-  position: relative;
-  z-index: 95;
+  position: sticky;
+  top: 64px;
+  z-index: 990;
+  backdrop-filter: blur(12px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
@@ -2704,7 +2706,14 @@ body.light-theme .hero-readiness-card:hover {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   margin-bottom: 0.75rem;
+}
+
+.trend-latest-val-label {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .trend-chart-title {
@@ -2723,7 +2732,7 @@ body.light-theme .hero-readiness-card:hover {
 .trend-chart-wrapper {
   position: relative;
   width: 100%;
-  height: 160px;
+  height: 196px;
   margin-bottom: 0.75rem;
 }
 
@@ -2731,6 +2740,26 @@ body.light-theme .hero-readiness-card:hover {
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* Global smooth theme toggle transitions across the entire site */
+body,
+.card,
+.bento-card,
+.navbar,
+.app-bar,
+.app-nav-tab,
+.campaign-card,
+.metric-card,
+.app-table,
+.app-bottom-nav,
+.tab-row,
+.demo-session-ribbon,
+.sandbox-banner {
+  transition: background-color 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.42s ease,
+              border-color 0.45s ease,
+              box-shadow 0.45s ease;
 }
 
 .trend-path {

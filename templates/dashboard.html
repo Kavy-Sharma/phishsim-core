@@ -5,11 +5,17 @@
 
 <style>
   @keyframes dashTabEnter {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(16px); }
     to   { opacity: 1; transform: translateY(0); }
   }
   .dash-tab-pane.tab-entering {
-    animation: dashTabEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: dashTabEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .campaigns-view-pane {
+    transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tab-sliding-indicator {
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), width 0.42s cubic-bezier(0.22, 1, 0.36, 1) !important;
   }
   body.dash-overview-mode .overview-extra-row {
     display: none !important;
@@ -33,6 +39,80 @@
   }
   .row-dropdown-menu {
     z-index: 300 !important;
+  }
+  #dash-print-header {
+    display: none;
+  }
+  @media print {
+    @page { size: A4 portrait; margin: 14mm 12mm; }
+    html, body, body.dash-view {
+      background: #ffffff !important;
+      color: #111827 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    #navbar,
+    #demo-session-ribbon,
+    #pb-host,
+    .app-bottom-nav,
+    .dash-header-actions,
+    .tab-row,
+    .briefing-banner,
+    .next-action-card,
+    .campaigns-toolbar,
+    .td-select,
+    .td-action,
+    .bulk-actions-bar,
+    .app-footer,
+    #dashboard-export-dialog,
+    #shortcuts-dialog,
+    #campaigns-footer-bar,
+    .row-menu-wrapper,
+    .btn {
+      display: none !important;
+    }
+    #dash-print-header {
+      display: flex !important;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      border-bottom: 2px solid #0d9488;
+    }
+    #tab-pane-overview,
+    #tab-pane-people {
+      display: block !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    #tab-pane-campaigns,
+    #tab-pane-activity {
+      display: none !important;
+    }
+    .card,
+    .bento-card,
+    .metric-card,
+    .hero-readiness-card,
+    .ai-stream-card {
+      background: #ffffff !important;
+      color: #111827 !important;
+      border: 1px solid #d1d5db !important;
+      box-shadow: none !important;
+      break-inside: avoid !important;
+    }
+    .dash-hero-grid {
+      grid-template-columns: 1fr !important;
+      gap: 14px !important;
+    }
+    .ai-stream-card {
+      width: 100% !important;
+      height: auto !important;
+    }
+    .text-muted,
+    .metric-subtext,
+    .trend-chart-subtitle {
+      color: #4b5563 !important;
+    }
   }
 </style>
 
@@ -120,7 +200,7 @@
             {% set c_st = c.status or 'draft' %}
             {% if is_campaign_finished(c) %}
                 {% set ns.finished = ns.finished + 1 %}
-            {% elif c_st in ('launching', 'running', 'in_progress') %}
+            {% elif c_st in ('launched', 'launching', 'running', 'in_progress') %}
                 {% set ns.running = ns.running + 1 %}
             {% elif c_st == 'scheduled' %}
                 {% set ns.scheduled = ns.scheduled + 1 %}
@@ -130,11 +210,19 @@
                 {% set ns.finished = ns.finished + 1 %}
             {% endif %}
         {% endfor %}
-    {% elif is_demo %}
-        {% set ns.all = 6 %}
-        {% set ns.running = 1 %}
-        {% set ns.finished = 4 %}
     {% endif %}
+
+    <!-- Print-only Executive Summary Header -->
+    <div id="dash-print-header">
+        <div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0d9488;">PhishSim AI &middot; Security Awareness Report</div>
+            <h1 style="margin:4px 0 0;font-size:20px;font-weight:700;color:#111827;">Executive Readiness Summary</h1>
+        </div>
+        <div style="text-align:right;font-size:11px;color:#4b5563;">
+            <div>Prepared for: <strong>{{ user_first_name or 'Security Team' }}</strong></div>
+            <div>Readiness: <strong>{{ readiness_val }}/100</strong> &middot; Click Rate: <strong>{{ click_val }}%</strong> &middot; Report Rate: <strong>{{ report_val }}%</strong></div>
+        </div>
+    </div>
 
     <!-- ═══════════════════════════════════════════════════════════════
          2.1 HEADER (Time-aware greeting, date, single primary button)
@@ -329,7 +417,7 @@
 
                         <!-- Inline SVG Trend Chart -->
                         <div class="trend-chart-wrapper" id="trend-chart-container" onmousemove="handleTrendChartHover(event)" onmouseleave="handleTrendChartLeave()" onclick="handleTrendChartTouch(event)">
-                            <svg viewBox="0 0 540 140" class="trend-svg" id="hero-trend-svg" preserveAspectRatio="none" role="img" aria-label="Team readiness trend chart: score {{ readiness_val }} out of 100">
+                            <svg viewBox="0 0 540 140" class="trend-svg" id="hero-trend-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Team readiness trend chart: score {{ readiness_val }} out of 100">
                                 <defs>
                                     <!-- Area Gradient Fill -->
                                     <linearGradient id="trend-fill-gradient" x1="0" y1="0" x2="0" y2="1">
@@ -471,7 +559,7 @@
                     </div>
                     <!-- Small clean sparkline (dynamically populated from real trend points) -->
                     <div class="sparkline-container" title="Report rate trend over past drills">
-                        <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="none" role="img" aria-label="Report rate sparkline: {{ report_val }}%">
+                        <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Report rate sparkline: {{ report_val }}%">
                             <path id="sparkline-report-path" class="sparkline-path positive" d="M 0 18 L 160 18"></path>
                             <circle id="sparkline-report-halo" cx="160" cy="18" r="6" class="sparkline-halo" fill="var(--success)"></circle>
                             <circle id="sparkline-report-dot" cx="160" cy="18" r="3" class="sparkline-dot" fill="var(--success)"></circle>
@@ -508,7 +596,7 @@
                     </div>
                     <!-- Small clean sparkline (dynamically populated from real trend points) -->
                     <div class="sparkline-container" title="Click rate trend over past drills">
-                        <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="none" role="img" aria-label="Click rate sparkline: {{ click_val }}%">
+                        <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Click rate sparkline: {{ click_val }}%">
                             <path id="sparkline-click-path" class="sparkline-path {% if click_val > 25.0 or (delta_clk is not none and delta_clk > 0) %}danger{% else %}positive{% endif %}" d="M 0 18 L 160 18"></path>
                             <circle id="sparkline-click-halo" cx="160" cy="18" r="6" class="sparkline-halo" fill="{% if click_val > 25.0 or (delta_clk is not none and delta_clk > 0) %}var(--danger){% else %}var(--info){% endif %}"></circle>
                             <circle id="sparkline-click-dot" cx="160" cy="18" r="3" class="sparkline-dot" fill="{% if click_val > 25.0 or (delta_clk is not none and delta_clk > 0) %}var(--danger){% else %}var(--info){% endif %}"></circle>
@@ -541,7 +629,7 @@
                     </div>
                     <!-- Small clean sparkline (dynamically populated from real trend points) -->
                     <div class="sparkline-container" title="Readiness & engagement trend">
-                        <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="none" role="img" aria-label="People reached sparkline: {{ total_employees_count if total_employees_count > 0 else ns.all }} recipients reached">
+                        <svg viewBox="0 0 160 36" class="sparkline-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="People reached sparkline: {{ total_employees_count if total_employees_count > 0 else ns.all }} recipients reached">
                             <path id="sparkline-reach-path" class="sparkline-path positive" d="M 0 18 L 160 18"></path>
                             <circle id="sparkline-reach-halo" cx="160" cy="18" r="6" class="sparkline-halo" fill="var(--primary)"></circle>
                             <circle id="sparkline-reach-dot" cx="160" cy="18" r="3" class="sparkline-dot" fill="var(--primary)"></circle>
@@ -555,11 +643,9 @@
                  No particle spheres, simple SVG shapes
                  ═══════════════════════════════════════════════════════════ -->
             <div class="empty-guide-hero" id="empty-guide-header">
-                <svg width="64" height="64" viewBox="0 0 64 64" fill="none" class="empty-guide-illustration" aria-hidden="true">
-                    <circle cx="32" cy="32" r="30" stroke="var(--border-default)" stroke-width="1.5" stroke-dasharray="4 4"></circle>
-                    <circle cx="32" cy="32" r="20" fill="var(--primary-dim)" stroke="var(--primary)" stroke-width="1.5"></circle>
-                    <path d="M24 32l6 6 12-12" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                </svg>
+                <div style="display: flex; justify-content: center; margin-bottom: 1rem;">
+                    <canvas id="particle-sphere-canvas" width="200" height="200" style="cursor: pointer; display: block;" title="Click to launch a new campaign!"></canvas>
+                </div>
                 <h2 class="empty-guide-headline">Run your first simulation</h2>
                 <p class="empty-guide-subtext">Follow these three steps to assess employee susceptibility and baseline organizational resilience.</p>
             </div>
@@ -686,16 +772,41 @@
             </div>
 
             {% if dept_stats and dept_stats | length > 0 %}
+            {% set p_ns = namespace(total_staff=0, max_risk=-1, max_dept='—') %}
+            {% for d in dept_stats %}
+                {% set p_ns.total_staff = p_ns.total_staff + (d.employee_count or 0) %}
+                {% set r_calc = (((d.clicks or 0) / (d.employee_count or 1) * 100) | round | int) if (d.employee_count or 0) > 0 else 0 %}
+                {% if r_calc > p_ns.max_risk %}
+                    {% set p_ns.max_risk = r_calc %}
+                    {% set p_ns.max_dept = d.department %}
+                {% endif %}
+            {% endfor %}
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px;">
+                <div class="card" style="padding:14px 18px;">
+                    <div class="text-muted" style="font-size:12px;font-weight:500;">Departments tracked</div>
+                    <div style="font-size:1.4rem;font-weight:700;margin-top:4px;">{{ dept_stats | length }}</div>
+                </div>
+                <div class="card" style="padding:14px 18px;">
+                    <div class="text-muted" style="font-size:12px;font-weight:500;">Total workforce evaluated</div>
+                    <div style="font-size:1.4rem;font-weight:700;margin-top:4px;">{{ p_ns.total_staff }}</div>
+                </div>
+                <div class="card" style="padding:14px 18px;">
+                    <div class="text-muted" style="font-size:12px;font-weight:500;">Highest exposure team</div>
+                    <div style="font-size:1.15rem;font-weight:700;margin-top:6px;color:var(--danger);">{{ p_ns.max_dept }} ({{ p_ns.max_risk }}%)</div>
+                </div>
+            </div>
             <div class="app-table-wrapper">
                 <table class="app-table people-exposure-table" id="departments-table">
                     <caption class="sr-only">Department Risk Breakdown</caption>
                     <thead>
                         <tr>
                             <th scope="col" class="col-dept-name">Department</th>
-                            <th scope="col">Team size</th>
-                            <th scope="col">Clicks</th>
-                            <th scope="col">Reports</th>
+                            <th scope="col" style="text-align:right;">Team size</th>
+                            <th scope="col" style="text-align:right;">Clicks</th>
+                            <th scope="col" style="text-align:right;">Reports</th>
+                            <th scope="col">Risk level</th>
                             <th scope="col">Exposure risk</th>
+                            <th scope="col" style="text-align:right;">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -703,19 +814,31 @@
                         {% set d_emp = d.employee_count or 1 %}
                         {% set d_clk = d.clicks or 0 %}
                         {% set d_rep = d.reports or 0 %}
-                        {% set d_risk = ((d_clk / d_emp * 100) | round | int) if d_emp > 0 else 0 %}
+                        {% set d_risk = [((d_clk / d_emp * 100) | round | int), 100] | min if d_emp > 0 else 0 %}
                         <tr>
                             <th scope="row" class="dept-name-cell">{{ d.department }}</th>
-                            <td class="mono-data">{{ d.employee_count }}</td>
-                            <td class="mono-data {% if d_clk > 0 %}text-warning{% endif %}">{{ d_clk }}</td>
-                            <td class="mono-data {% if d_rep > 0 %}text-success{% endif %}">{{ d_rep }}</td>
+                            <td class="mono-data" style="text-align:right;">{{ d.employee_count }}</td>
+                            <td class="mono-data {% if d_clk > 0 %}text-warning{% endif %}" style="text-align:right;">{{ d_clk }}</td>
+                            <td class="mono-data {% if d_rep > 0 %}text-success{% endif %}" style="text-align:right;">{{ d_rep }}</td>
+                            <td>
+                                {% if d_risk > 25 %}
+                                <span class="badge badge-danger" style="font-size:11px;">High</span>
+                                {% elif d_risk > 15 %}
+                                <span class="badge badge-warning" style="font-size:11px;">Moderate</span>
+                                {% else %}
+                                <span class="badge badge-success" style="font-size:11px;">Low</span>
+                                {% endif %}
+                            </td>
                             <td>
                                 <div class="people-risk-wrap">
                                     <div class="people-risk-bar">
-                                        <div class="people-risk-fill {% if d_risk > 25 %}risk-danger{% elif d_risk > 15 %}risk-warning{% else %}risk-success{% endif %}" data-progress="{{ [d_risk, 100] | min }}" style="width: {{ [d_risk, 100] | min }}%;"></div>
+                                        <div class="people-risk-fill {% if d_risk > 25 %}risk-danger{% elif d_risk > 15 %}risk-warning{% else %}risk-success{% endif %}" data-progress="{{ d_risk }}" style="width: {{ d_risk }}%;"></div>
                                     </div>
                                     <span class="mono-data people-risk-pct">{{ d_risk }}%</span>
                                 </div>
+                            </td>
+                            <td style="text-align:right;">
+                                <a href="/new-campaign" class="btn btn-sm btn-secondary" style="white-space:nowrap;">Run drill</a>
                             </td>
                         </tr>
                         {% endfor %}
@@ -867,10 +990,10 @@
 
                 <!-- View Toggle: List / Grid (Segmented Radio Group) -->
                 <div class="view-toggle-segmented" role="radiogroup" aria-label="Campaign view layout">
-                    <button type="button" class="view-toggle-btn active" id="view-toggle-list" role="radio" aria-checked="true" tabindex="0" onclick="setCampaignsView('list')" title="List view" aria-label="List view">
+                    <button type="button" class="view-toggle-btn" id="view-toggle-list" role="radio" aria-checked="false" tabindex="-1" onclick="setCampaignsView('list')" title="List view" aria-label="List view">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
                     </button>
-                    <button type="button" class="view-toggle-btn" id="view-toggle-grid" role="radio" aria-checked="false" tabindex="-1" onclick="setCampaignsView('grid')" title="Grid view" aria-label="Grid view">
+                    <button type="button" class="view-toggle-btn active" id="view-toggle-grid" role="radio" aria-checked="true" tabindex="0" onclick="setCampaignsView('grid')" title="Grid view" aria-label="Grid view">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
                     </button>
                 </div>
@@ -883,7 +1006,7 @@
         <div class="campaigns-view-container">
 
             <!-- LIST VIEW (Table) -->
-            <div class="campaigns-view-pane" id="pane-view-list">
+            <div class="campaigns-view-pane hidden" id="pane-view-list">
                 <div class="app-table-wrapper">
                     <table class="app-table" id="campaigns-table">
                         <caption class="sr-only">Phishing Campaigns</caption>
@@ -941,7 +1064,7 @@
                                 {# Map status to group #}
                                 {% if is_campaign_finished(camp) %}
                                     {% set st_group = 'finished' %}
-                                {% elif st in ('launched', 'launching') %}
+                                {% elif st in ('launched', 'launching', 'running', 'in_progress') %}
                                     {% set st_group = 'running' %}
                                 {% elif st == 'scheduled' %}
                                     {% set st_group = 'scheduled' %}
@@ -1058,7 +1181,7 @@
             </div>
 
             <!-- GRID VIEW (Cards, 3 columns desktop / 2 tablet / 1 mobile) -->
-            <div class="campaigns-view-pane hidden" id="pane-view-grid">
+            <div class="campaigns-view-pane" id="pane-view-grid">
                 <div class="campaigns-grid-wrapper" id="campaigns-grid-container">
                     {% if campaigns and campaigns | length > 0 %}
                         {% for camp in campaigns %}
@@ -1071,7 +1194,7 @@
 
                         {% if is_campaign_finished(camp) %}
                             {% set st_group = 'finished' %}
-                        {% elif st in ('launched', 'launching') %}
+                        {% elif st in ('launched', 'launching', 'running', 'in_progress') %}
                             {% set st_group = 'running' %}
                         {% elif st == 'scheduled' %}
                             {% set st_group = 'scheduled' %}
@@ -1949,10 +2072,10 @@
                 viewChoice = localStorage.getItem('phishsim_campaigns_view');
             } catch (e) {}
         }
-        if (viewChoice === 'grid') {
-            window.setCampaignsView('grid', true);
-        } else {
+        if (viewChoice === 'list') {
             window.setCampaignsView('list', true);
+        } else {
+            window.setCampaignsView('grid', true);
         }
 
         const viewGroup = document.querySelector('.view-toggle-segmented');
@@ -2524,6 +2647,100 @@
         // Sync initial tab from URL hash
         const initialHash = window.location.hash.replace('#', '') || 'overview';
         activateTab(initialHash);
+        initParticleSphere();
+    }
+
+    function initParticleSphere() {
+        const canvas = document.getElementById('particle-sphere-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const count = 150;
+        const particles = [];
+
+        for (let i = 0; i < count; i++) {
+            const phi = Math.acos(-1 + (2 * i) / count);
+            const theta = Math.sqrt(count * Math.PI) * phi;
+            particles.push({
+                x0: Math.sin(phi) * Math.cos(theta),
+                y0: Math.sin(phi) * Math.sin(theta),
+                z0: Math.cos(phi),
+                size: Math.random() * 2 + 1.5
+            });
+        }
+
+        let rotX = 0;
+        let rotY = 0;
+        let currentSpeed = 0.005;
+        let currentRadius = 65;
+        let opacityMultiplier = 1.0;
+        let exploding = false;
+        let hoverActive = false;
+
+        canvas.addEventListener('mouseenter', () => { hoverActive = true; });
+        canvas.addEventListener('mouseleave', () => { hoverActive = false; });
+        canvas.addEventListener('click', () => {
+            exploding = true;
+            setTimeout(() => { window.location.href = '/new-campaign'; }, 550);
+        });
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (exploding) {
+                currentSpeed += (0.08 - currentSpeed) * 0.1;
+                currentRadius += (300 - currentRadius) * 0.1;
+                opacityMultiplier += (0 - opacityMultiplier) * 0.1;
+            } else if (hoverActive) {
+                currentSpeed += (0.025 - currentSpeed) * 0.1;
+                currentRadius += (82 - currentRadius) * 0.1;
+            } else {
+                currentSpeed += (0.005 - currentSpeed) * 0.1;
+                currentRadius += (65 - currentRadius) * 0.1;
+            }
+
+            rotY += currentSpeed;
+            rotX += currentSpeed * 0.5;
+
+            const cosY = Math.cos(rotY);
+            const sinY = Math.sin(rotY);
+            const cosX = Math.cos(rotX);
+            const sinX = Math.sin(rotX);
+
+            const projected = [];
+            for (let i = 0; i < count; i++) {
+                const p = particles[i];
+                const x1 = p.x0 * cosY - p.z0 * sinY;
+                const z1 = p.x0 * sinY + p.z0 * cosY;
+                const y2 = p.y0 * cosX - z1 * sinX;
+                const z2 = p.y0 * sinX + z1 * cosX;
+                projected.push({ x: x1, y: y2, z: z2, size: p.size });
+            }
+            projected.sort((a, b) => b.z - a.z);
+
+            const fov = 150;
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light' || document.body.classList.contains('light-theme');
+            for (let i = 0; i < count; i++) {
+                const p = projected[i];
+                const scale = fov / (fov + p.z * currentRadius);
+                const px = 100 + p.x * currentRadius * scale;
+                const py = 100 + p.y * currentRadius * scale;
+                const t = (p.z + 1) / 2;
+                const r = isLight ? Math.round(13 + t * 24) : Math.round(45 + t * 11);
+                const g = isLight ? Math.round(148 + t * 50) : Math.round(212 - t * 23);
+                const b = isLight ? Math.round(136 + t * 99) : Math.round(191 + t * 57);
+                const alpha = (0.25 + 0.75 * (1 - t)) * opacityMultiplier;
+
+                ctx.beginPath();
+                ctx.arc(px, py, Math.max(0.8, p.size * scale), 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+                ctx.fill();
+            }
+
+            if (opacityMultiplier > 0.01) {
+                requestAnimationFrame(draw);
+            }
+        }
+        requestAnimationFrame(draw);
     }
 
     if (document.readyState === 'loading') {
