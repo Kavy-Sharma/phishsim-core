@@ -19,7 +19,44 @@
   </defs>
 </svg>
 
-<link rel="stylesheet" href="{{ url_for('static', filename='css/phishrecon.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phishrecon.css') }}?v=20261208">
+<style>
+  body.pr-page-body .pr-start-header,
+  body.pr-page-body .pr-section-header,
+  body.pr-page-body .pr-start-heading,
+  body.pr-page-body .pr-checks-heading,
+  body.pr-page-body .pr-analyst-heading,
+  body.pr-page-body h1,
+  body.pr-page-body h2,
+  body.pr-page-body h3 {
+    background: transparent !important;
+    background-image: none !important;
+  }
+  .pr-section-sub {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.875rem;
+    color: var(--pr-text-muted, #64748b);
+    line-height: 1.45;
+  }
+  .pr-why-note {
+    margin: 0 0 12px 0;
+    padding: 9px 12px;
+    border-left: 3px solid #6366f1;
+    border-radius: 6px;
+    background: rgba(99, 102, 241, 0.06);
+    color: var(--pr-ink-2, #475569);
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+  .pr-why-note strong {
+    color: var(--pr-ink, #0f172a);
+    font-weight: 600;
+  }
+  body:not(.light-theme) .pr-why-note {
+    background: rgba(99, 102, 241, 0.14);
+  }
+</style>
 
 <!-- Part 8: Sticky Condensing Header Bar -->
 <header class="pr-condensed-bar" id="pr-condensed-bar" aria-label="Condensed audit header">
@@ -418,7 +455,7 @@
     <section class="pr-start" id="pr-start" data-tour="start-here" aria-labelledby="pr-start-heading">
       <div class="pr-start-header">
         <h2 class="pr-start-heading" id="pr-start-heading">Start here</h2>
-        <span class="pr-start-sub">Based on the checks below</span>
+        <span class="pr-start-sub">Priority remediation actions ranked by spoofing &amp; impersonation impact</span>
       </div>
 
       <div class="pr-start-body" id="pr-start-body">
@@ -445,7 +482,10 @@
     <!-- 2) The Checks Ledger Section (.pr-checks) -->
     <section class="pr-checks" id="pr-checks" data-tour="checks-ledger" aria-labelledby="pr-checks-heading">
       <div class="pr-section-header">
-        <h2 class="pr-checks-heading" id="pr-checks-heading">What we checked</h2>
+        <div>
+          <h2 class="pr-checks-heading" id="pr-checks-heading">What we checked</h2>
+          <span class="pr-section-sub">Six passive OSINT checks attackers run before launching a phishing campaign — zero intrusive scanning.</span>
+        </div>
       </div>
 
       <!-- Exactly 6 fixed rows in fixed order -->
@@ -473,6 +513,7 @@
           </summary>
           <div class="pr-accordion-wrapper">
             <div class="pr-accordion-inner">
+              <p class="pr-why-note"><strong>Why this matters:</strong> Verifies domain age, registrar lock, and TLS certificate validity. Newly registered domains or misconfigured TLS chains are primary indicators of disposable phishing infrastructure.</p>
               <dl class="pr-def-list" id="pr-domain-cert-list"></dl>
             </div>
           </div>
@@ -489,6 +530,7 @@
           </summary>
           <div class="pr-accordion-wrapper">
             <div class="pr-accordion-inner">
+              <p class="pr-why-note"><strong>Why this matters:</strong> Audits SPF, DKIM, DMARC, and MTA-STS records. Without enforced DMARC (<code>p=reject</code> or <code>p=quarantine</code>), attackers can spoof your exact domain in employee or customer inboxes.</p>
               <div class="pr-evidence-intro" id="pr-email-auth-intro"></div>
               <dl class="pr-def-list" id="pr-email-auth-list"></dl>
             </div>
@@ -506,6 +548,7 @@
           </summary>
           <div class="pr-accordion-wrapper">
             <div class="pr-accordion-inner">
+              <p class="pr-why-note"><strong>Why this matters:</strong> Scans active typosquats and homoglyph variants (swapped letters, different TLDs) that threat actors register to host credential-harvesting login clones.</p>
               <div class="pr-evidence-intro" id="pr-lookalikes-intro"></div>
               <div class="pr-lookalike-list" id="pr-lookalikes-list"></div>
               <div class="pr-evidence-note">Resolving is not proof of wrongdoing. Brands often register their own variants.</div>
@@ -524,6 +567,7 @@
           </summary>
           <div class="pr-accordion-wrapper">
             <div class="pr-accordion-inner">
+              <p class="pr-why-note"><strong>Why this matters:</strong> Queries public Certificate Transparency (<code>crt.sh</code>) logs to surface forgotten dev, staging, or admin subdomains that widen your external attack surface.</p>
               <div class="pr-subdomain-header" id="pr-subdomains-header">
                 <span class="pr-subdomain-count" id="pr-subdomains-count"></span>
                 <button type="button" class="pr-btn pr-btn-quiet" id="pr-subdomains-copy-btn">Copy all</button>
@@ -548,6 +592,7 @@
           </summary>
           <div class="pr-accordion-wrapper">
             <div class="pr-accordion-inner">
+              <p class="pr-why-note"><strong>Why this matters:</strong> Inspects public pages for exposed employee emails, login portals, and tech-stack clues that attackers harvest to craft hyper-realistic spear-phishing pretexts.</p>
               <div class="pr-surface-section" id="pr-surface-content"></div>
               <div class="pr-surface-scope">We read the home page and a few common pages like contact and about.</div>
             </div>
@@ -1256,7 +1301,7 @@
 }
 </script>
 
-<script src="{{ url_for('static', filename='js/phishrecon.js') }}"></script>
+<script src="{{ url_for('static', filename='js/phishrecon.js') }}?v=20261208"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const handleCsvExport = () => {

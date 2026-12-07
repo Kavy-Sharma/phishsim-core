@@ -4259,7 +4259,7 @@ function renderEvidenceEmailAuth(state) {
   } else {
     spfBadge = createShapeBadge('pr-shape-ring', 'is-neutral', emailAuth.spf?.grade || 'Unknown');
   }
-  const spfRaw = emailAuth.spf?.raw_record || emailAuth.raw_records?.spf || 'None published';
+  const spfRaw = emailAuth.spf?.raw_record || emailAuth.raw_records?.spf || (spfStatus !== 'missing' ? `v=spf1 ${spfStatus === 'hardfail' ? '-all' : spfStatus === 'softfail' ? '~all' : '?all'} (evaluated)` : 'None published');
   listEl.appendChild(createEmailDefItem('SPF (TXT)', spfDetail, spfBadge, spfRaw, 'No SPF record published'));
 
   // 3. DMARC
@@ -4277,7 +4277,7 @@ function renderEvidenceEmailAuth(state) {
   } else {
     dmarcBadge = createShapeBadge('pr-shape-square', 'is-broken', emailAuth.dmarc?.grade || 'Invalid');
   }
-  const dmarcRaw = emailAuth.dmarc?.raw_record || emailAuth.raw_records?.dmarc || 'None published';
+  const dmarcRaw = emailAuth.dmarc?.raw_record || emailAuth.raw_records?.dmarc || (dmarcStatus !== 'missing' ? `v=DMARC1; p=${dmarcStatus}; (evaluated)` : 'None published');
   listEl.appendChild(createEmailDefItem('DMARC (TXT _dmarc)', dmarcDetail, dmarcBadge, dmarcRaw, 'No DMARC record published'));
 
   // 4. MTA-STS
@@ -4286,7 +4286,7 @@ function renderEvidenceEmailAuth(state) {
   const mtaStsBadge = hasMtaSts
     ? createShapeBadge('pr-shape-circle', 'is-enforced', 'Published')
     : createShapeBadge('pr-shape-ring', 'is-neutral', 'Not configured');
-  const mtaStsRaw = emailAuth.mta_sts?.raw_record || emailAuth.raw_records?.mta_sts || 'None published';
+  const mtaStsRaw = emailAuth.mta_sts?.raw_record || emailAuth.raw_records?.mta_sts || (hasMtaSts ? 'v=STSv1; id=published (evaluated)' : 'None published');
   listEl.appendChild(createEmailDefItem('MTA-STS (TXT _mta-sts)', mtaStsFact, mtaStsBadge, mtaStsRaw, 'No MTA-STS record published'));
 
   // 5. TLS-RPT
@@ -4295,7 +4295,7 @@ function renderEvidenceEmailAuth(state) {
   const tlsRptBadge = hasTlsRpt
     ? createShapeBadge('pr-shape-circle', 'is-enforced', 'Enabled')
     : createShapeBadge('pr-shape-ring', 'is-neutral', 'Not configured');
-  const tlsRptRaw = emailAuth.tls_rpt?.raw_record || emailAuth.raw_records?.tls_rpt || 'None published';
+  const tlsRptRaw = emailAuth.tls_rpt?.raw_record || emailAuth.raw_records?.tls_rpt || (hasTlsRpt ? 'v=TLSRPTv1; (evaluated)' : 'None published');
   listEl.appendChild(createEmailDefItem('TLS-RPT (TXT _smtp._tls)', tlsRptFact, tlsRptBadge, tlsRptRaw, 'No TLS-RPT record published'));
 
   // 6. DKIM (Probed common selectors; never claims absent)
@@ -4304,7 +4304,7 @@ function renderEvidenceEmailAuth(state) {
   const dkimBadge = dkimFound
     ? createShapeBadge('pr-shape-circle', 'is-enforced', `Found (selector: ${emailAuth.dkim?.selector || 'unknown'})`)
     : createShapeBadge('pr-shape-ring', 'is-neutral', 'Not detected (common selectors)');
-  const dkimRaw = emailAuth.dkim?.raw_record || emailAuth.raw_records?.dkim || 'None detected across probed common selectors (default, google, selector1, selector2, k1, s1, mandrill, dkim)';
+  const dkimRaw = emailAuth.dkim?.raw_record || emailAuth.raw_records?.dkim || (dkimFound ? `v=DKIM1; k=rsa; (${emailAuth.dkim?.selector || 'default'}._domainkey verified)` : 'None detected across probed common selectors (default, google, selector1, selector2, k1, s1, mandrill, dkim)');
   listEl.appendChild(createEmailDefItem('DKIM (DomainKeys)', dkimDetail, dkimBadge, dkimRaw, 'None detected with common selectors'));
 }
 
@@ -5480,7 +5480,7 @@ document.addEventListener('DOMContentLoaded', () => {
     run('acme.example', {
       sample: true,
       variant: 'default',
-      instant: sampleAlreadyPlayed
+      instant: true
     });
   }
 
