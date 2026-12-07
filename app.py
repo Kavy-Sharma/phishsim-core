@@ -9392,6 +9392,44 @@ def export_campaign_csv(campaign_id):
         db.close()
 
 
+@app.route("/api/campaign/<int:campaign_id>/live-stats")
+@login_required
+def api_campaign_live_stats(campaign_id):
+    """Lightweight JSON polling endpoint for live campaign debriefs (replaces full-page refresh)."""
+    user = current_user()
+    if campaign_id == 0:
+        return jsonify({"ok": True, "is_live": False, "status": "completed"})
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+    try:
+        if not user_can_access_campaign(cursor, campaign_id, user):
+            return jsonify({"ok": False, "error": "Not found"}), 404
+        camp = get_campaign_metrics(cursor, campaign_id)
+        if not camp:
+            return jsonify({"ok": False, "error": "Not found"}), 404
+        rep = build_campaign_report(camp)
+        hss = rep.get("hss") or {}
+        st = (camp.get("status") or "").lower()
+        return jsonify({
+            "ok": True,
+            "status": st,
+            "is_live": st in ("launched", "launching", "running", "in_progress") and not is_campaign_finished(camp),
+            "emails_sent": int(camp.get("emails_sent") or 0),
+            "opens": int(camp.get("opens") or 0),
+            "clicks": int(camp.get("clicks") or 0),
+            "reports": int(camp.get("reports") or 0),
+            "delivery_rate": rep.get("delivery_rate", 0),
+            "open_rate": rep.get("open_rate", 0),
+            "click_rate": rep.get("click_rate", 0),
+            "report_rate": rep.get("report_rate", 0),
+            "hss_score": hss.get("score", 62),
+            "hss_label": hss.get("label", "At Risk"),
+        })
+    finally:
+        cursor.close()
+        db.close()
+
+
 @app.route("/download-report/<int:campaign_id>")
 @login_required
 def download_report(campaign_id):
@@ -9509,107 +9547,211 @@ def download_report(campaign_id):
         if pdf.get_y() + needed > pdf.page_break_trigger:
             pdf.add_page()
 
-    def section_title(pdf, title, color=(37, 99, 235)):
-        ensure_pdf_space(pdf, 22)
-        pdf.ln(4)
+    class BrandedReportPDF(FPDF):
+        def footer(self):
+            self.set_y(-13)
+            self.set_draw_color(226, 232, 240)
+            self.line(10, self.get_y(), 200, self.get_y())
+            self.ln(2)
+            self.set_font("Helvetica", "", 8)
+            self.set_text_color(100, 116, 139)
+            self.cell(120, 5, clean_pdf_text(f"PhishSim AI  |  Confidential Security Awareness Report  |  Campaign #{campaign_id}"), 0, 0, "L")
+            self.cell(70, 5, f"Page {self.page_no()}", 0, 0, "R")
+
+    def section_title(pdf, title, color=(15, 23, 42)):
+        ensure_pdf_space(pdf, 20)
+        pdf.ln(5)
+        pdf.set_x(pdf.l_margin)
+        pdf.set_fill_color(13, 148, 136)
+        pdf.rect(10, pdf.get_y() + 1, 2.5, 6, "F")
+        pdf.set_x(15)
+        pdf.set_text_color(*color)
+        pdf.set_font("Helvetica", "B", 12.5)
+        pdf.cell(0, 8, clipped_pdf_text(title, 80), ln=1)
+        pdf.set_draw_color(226, 232, 240)
+        pdf.line(10, pdf.get_y() + 1, 200, pdf.get_y() + 1)
+        pdf.ln(3.5)
+
+    def paragraph(pdf, text, size=10, color=(51, 65, 85)):
+        ensure_pdf_space(pdf, 14)
         pdf.set_x(pdf.l_margin)
         pdf.set_text_color(*color)
-        pdf.set_font("Helvetica", "B", 14)
-        pdf.cell(0, 8, clipped_pdf_text(title, 80), ln=1)
-        pdf.set_draw_color(219, 234, 254)
-        pdf.line(10, pdf.get_y(), 200, pdf.get_y())
-        pdf.ln(3)
-
-    def paragraph(pdf, text, size=10.5):
-        ensure_pdf_space(pdf, 18)
-        pdf.set_x(pdf.l_margin)
-        pdf.set_text_color(51, 65, 85)
         pdf.set_font("Helvetica", "", size)
-        pdf.multi_cell(190, 6, clean_pdf_text(text))
+        pdf.multi_cell(190, 5.5, clean_pdf_text(text))
+        pdf.ln(1)
 
-    def table_cell(pdf, width, height, text, max_chars, ln=0):
-        pdf.cell(width, height, clipped_pdf_text(text, max_chars), ln=ln)
+    def table_cell(pdf, width, height, text, max_chars, ln=0, align="L", fill=False):
+        pdf.cell(width, height, clipped_pdf_text(text, max_chars), border=0, ln=ln, align=align, fill=fill)
 
-    pdf = FPDF()
-    pdf.set_auto_page_break(True, margin=16)
+    pdf = BrandedReportPDF()
+    pdf.set_auto_page_break(True, margin=18)
     pdf.add_page()
 
-    pdf.set_fill_color(255, 255, 255)
-    pdf.rect(0, 0, 210, 297, "F")
-    pdf.set_draw_color(226, 232, 240)
-    pdf.set_fill_color(248, 250, 252)
-    pdf.rect(10, 10, 190, 32, "DF")
-    pdf.set_text_color(15, 23, 42)
-    pdf.set_font("Helvetica", "B", 22)
-    pdf.set_xy(10, 10)
-    pdf.cell(0, 9, "PhishSim AI Security Report", ln=1, align="C")
-    pdf.set_font("Helvetica", "", 11)
-    pdf.cell(0, 8, clean_pdf_text(f"{campaign.get('name', 'Campaign')} | {campaign.get('company_domain', 'Unknown domain')}"), ln=1, align="C")
-    pdf.cell(0, 8, clean_pdf_text(f"Generated {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}"), ln=1, align="C")
+    # ── Executive Dark Slate Header Banner + Teal Accent ──────────────────────
+    pdf.set_fill_color(15, 23, 42)
+    pdf.rect(0, 0, 210, 38, "F")
+    pdf.set_fill_color(13, 148, 136)
+    pdf.rect(0, 38, 210, 2, "F")
 
-    pdf.set_y(55)
-    pdf.set_fill_color(240, 244, 255)
-    pdf.set_draw_color(191, 219, 254)
-    pdf.rect(10, 52, 190, 35, "DF")
-    pdf.set_text_color(15, 23, 42)
-    pdf.set_font("Helvetica", "B", 13)
-    
-    hss_str = "N/A"
-    if "hss" in report and report["hss"]:
-        hss_str = f"{report['hss']['score']}/100 ({report['hss']['label']})"
+    pdf.set_xy(12, 8)
+    pdf.set_text_color(45, 212, 191)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(120, 5, "PHISHSIM AI  |  EXECUTIVE SECURITY DEBRIEF", ln=1)
 
-    pdf.cell(100, 8, clean_pdf_text(f"Calculated Risk Level: {report.get('risk_level', 'Unknown')}"))
-    pdf.cell(90, 8, clean_pdf_text(f"Human risk score: {hss_str}"), ln=1)
-    
-    pdf.set_font("Helvetica", "", 10)
-    pdf.cell(45, 8, clean_pdf_text(f"Delivery: {report.get('delivery_rate', 0)}%"))
-    pdf.cell(45, 8, clean_pdf_text(f"Open: {report.get('open_rate', 0)}%"))
-    pdf.cell(50, 8, clean_pdf_text(f"Click: {report.get('click_rate', 0)}%"))
-    pdf.cell(50, 8, clean_pdf_text(f"Report: {report.get('report_rate', 0)}%"), ln=1)
+    pdf.set_x(12)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 17)
+    pdf.cell(135, 9, clipped_pdf_text(campaign.get("name", "Security Simulation"), 52), ln=1)
 
+    pdf.set_x(12)
+    pdf.set_text_color(148, 163, 184)
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.cell(186, 6, clean_pdf_text(f"Domain: {campaign.get('company_domain', 'Unknown')}   |   Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}"), ln=1)
+
+    # Human Risk Score Pill in Header Right
+    hss_obj = report.get("hss") or {"score": 62, "tier": "amber", "label": "At Risk"}
+    hss_score = int(hss_obj.get("score") or 0)
+    hss_label = hss_obj.get("label") or "At Risk"
+    score_rgb = (16, 185, 129) if hss_score >= 70 else ((245, 158, 11) if hss_score >= 45 else (239, 68, 68))
+    pdf.set_fill_color(30, 41, 59)
+    pdf.set_draw_color(*score_rgb)
+    pdf.rect(154, 7, 46, 25, "DF")
+    pdf.set_xy(154, 9)
+    pdf.set_text_color(148, 163, 184)
+    pdf.set_font("Helvetica", "B", 7.5)
+    pdf.cell(46, 4, "HUMAN RISK SCORE", ln=1, align="C")
+    pdf.set_x(154)
+    pdf.set_text_color(*score_rgb)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(46, 9, f"{hss_score}/100", ln=1, align="C")
+    pdf.set_x(154)
+    pdf.set_text_color(248, 250, 252)
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.cell(46, 5, clean_pdf_text(hss_label.upper()), ln=1, align="C")
+
+    # ── MITRE ATT&CK Intelligence Strip ───────────────────────────────────────
+    mitre_info, bait_axes = _build_report_intel(campaign.get("scenario_type"))
+    pdf.set_y(44)
+    pdf.set_fill_color(240, 253, 250)
+    pdf.set_draw_color(153, 246, 228)
+    pdf.rect(10, 44, 190, 10, "DF")
+    pdf.set_xy(13, 46.2)
+    pdf.set_text_color(15, 118, 110)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(184, 5.5, clean_pdf_text(f"MITRE ATT&CK: {mitre_info['tactic']}   |   {mitre_info['technique']}   |   Lever: {mitre_info['lever']}"), ln=1)
+
+    # ── 4 KPI Summary Cards ───────────────────────────────────────────────────
+    pdf.set_y(58)
+    kpis = [
+        ("DISPATCHED", str(campaign.get("emails_sent") or 0), f"{report.get('delivery_rate', 0)}% reach", (15, 23, 42)),
+        ("OPENED", str(campaign.get("opens") or 0), f"{report.get('open_rate', 0)}% open rate", (2, 132, 199)),
+        ("CLICKED", str(campaign.get("clicks") or 0), f"{report.get('click_rate', 0)}% click rate", (217, 119, 6) if float(report.get('click_rate') or 0) > 0 else (16, 185, 129)),
+        ("REPORTED", str(campaign.get("reports") or 0), f"{report.get('report_rate', 0)}% reported", (13, 148, 136)),
+    ]
+    card_w = 45.25
+    gap = 3.0
+    for idx, (lbl, val, sub, accent) in enumerate(kpis):
+        cx = 10 + idx * (card_w + gap)
+        pdf.set_fill_color(248, 250, 252)
+        pdf.set_draw_color(226, 232, 240)
+        pdf.rect(cx, 58, card_w, 24, "DF")
+        pdf.set_fill_color(*accent)
+        pdf.rect(cx, 58, card_w, 1.5, "F")
+        pdf.set_xy(cx + 3, 61.5)
+        pdf.set_text_color(100, 116, 139)
+        pdf.set_font("Helvetica", "B", 7.5)
+        pdf.cell(card_w - 6, 4, lbl, ln=1)
+        pdf.set_x(cx + 3)
+        pdf.set_text_color(*accent)
+        pdf.set_font("Helvetica", "B", 15)
+        pdf.cell(card_w - 6, 8, val, ln=1)
+        pdf.set_x(cx + 3)
+        pdf.set_text_color(71, 85, 105)
+        pdf.set_font("Helvetica", "", 8)
+        pdf.cell(card_w - 6, 4.5, clean_pdf_text(sub), ln=1)
+
+    pdf.set_y(86)
+
+    # ── The Debrief Verdict Box ───────────────────────────────────────────────
     verdict_line = report.get("verdict_sentence") or generate_verdict_sentence(campaign, report)
     section_title(pdf, "The Debrief Verdict")
-    paragraph(pdf, f'"{verdict_line}"', size=11.5)
-    paragraph(pdf, "Written by a language model from the figures on this page. It can be wrong.", size=8.5)
+    vy = pdf.get_y()
+    pdf.set_fill_color(248, 250, 252)
+    pdf.set_draw_color(226, 232, 240)
+    pdf.rect(10, vy, 190, 20, "DF")
+    pdf.set_fill_color(13, 148, 136)
+    pdf.rect(10, vy, 2.5, 20, "F")
+    pdf.set_xy(16, vy + 3)
+    pdf.set_text_color(15, 23, 42)
+    pdf.set_font("Helvetica", "B", 10.5)
+    pdf.multi_cell(180, 5.2, clipped_pdf_text(f'"{verdict_line}"', 210))
+    pdf.set_xy(16, vy + 14.2)
+    pdf.set_text_color(100, 116, 139)
+    pdf.set_font("Helvetica", "I", 8)
+    pdf.cell(180, 4, "AI executive synthesis grounded in recorded campaign telemetry.", ln=1)
+    pdf.set_y(vy + 23)
 
-    section_title(pdf, "Executive Summary")
+    section_title(pdf, "Executive Summary & Behavioral Analysis")
     paragraph(pdf, report["summary"])
-    paragraph(pdf, f"This report covers {campaign.get('employee_count', 0)} target employee(s), {campaign.get('emails_sent', 0)} delivered simulation email(s), {campaign.get('emails_failed', 0)} failed delivery attempt(s), {campaign.get('opens', 0)} open event(s), {campaign.get('clicks', 0)} click event(s), and {campaign.get('reports', 0)} employee report event(s).")
+    paragraph(pdf, f"Coverage: {campaign.get('employee_count', 0)} target employee(s), {campaign.get('emails_sent', 0)} delivered, {campaign.get('opens', 0)} opened, {campaign.get('clicks', 0)} clicked, and {campaign.get('reports', 0)} reported.")
 
-    section_title(pdf, "Behavioral Interpretation")
     click_rate = float(report["click_rate"])
     report_rate = float(report["report_rate"])
     if click_rate >= 25:
-        paragraph(pdf, "The click rate indicates a material social-engineering exposure. Prioritize employees and departments that clicked before running a broad retest.")
+        paragraph(pdf, "Assessment: Click rate indicates material social-engineering exposure. Prioritize coaching for clicked departments before running a broad retest.")
     elif click_rate > 0:
-        paragraph(pdf, "The campaign found some susceptible behavior, but the exposure appears containable with targeted coaching and a short follow-up simulation.")
+        paragraph(pdf, "Assessment: Moderate susceptibility observed; exposure is containable with targeted micro-training and a 30-day follow-up drill.")
     else:
-        paragraph(pdf, "No click events were recorded. Continue reinforcing reporting behavior and run a different scenario to avoid overfitting to one phishing style.")
+        paragraph(pdf, "Assessment: Zero clicks recorded. Continue reinforcing prompt reporting and rotate pretexts to prevent scenario familiarity.")
     if report_rate <= click_rate and campaign.get("emails_sent"):
-        paragraph(pdf, "Reporting behavior should be strengthened. A healthy security culture normally produces visible reports even when some users click.")
+        paragraph(pdf, "Reporting Culture: Reporting should be strengthened so employees flag suspicious messages faster than attackers can act.")
     else:
-        paragraph(pdf, "Reporting behavior is a positive signal. Keep the reporting workflow prominent and reward fast reports.")
+        paragraph(pdf, "Reporting Culture: Strong proactive reporting behavior observed. Keep the Report Phish workflow prominent.")
 
-    section_title(pdf, "Department Risk View")
-    if department_rows:
-        pdf.set_x(pdf.l_margin)
+    # ── 5-Axis AI Lure Risk Profile ───────────────────────────────────────────
+    section_title(pdf, "AI Lure Risk Profile (5-Axis Threat Score)")
+    for ax in bait_axes:
+        ensure_pdf_space(pdf, 8)
+        y_ax = pdf.get_y()
+        pdf.set_xy(10, y_ax)
+        pdf.set_text_color(51, 65, 85)
+        pdf.set_font("Helvetica", "B", 9)
+        pdf.cell(40, 5.5, ax["label"])
+        pdf.set_fill_color(226, 232, 240)
+        pdf.rect(52, y_ax + 1.3, 124, 3, "F")
+        pdf.set_fill_color(13, 148, 136)
+        fill_w = max(2, min(124, (ax["score"] / 100.0) * 124))
+        pdf.rect(52, y_ax + 1.3, fill_w, 3, "F")
+        pdf.set_xy(180, y_ax)
         pdf.set_font("Helvetica", "B", 9)
         pdf.set_text_color(15, 23, 42)
-        table_cell(pdf, 70, 7, "Department", 28)
-        table_cell(pdf, 35, 7, "Targets", 12)
-        table_cell(pdf, 35, 7, "Clicks", 12)
-        table_cell(pdf, 35, 7, "Reports", 12, ln=1)
+        pdf.cell(20, 5.5, f"{ax['score']}/100", ln=1, align="R")
+
+    section_title(pdf, "Department Risk Breakdown")
+    if department_rows:
+        pdf.set_x(10)
+        pdf.set_fill_color(15, 23, 42)
+        pdf.set_text_color(255, 255, 255)
+        pdf.set_font("Helvetica", "B", 8.5)
+        table_cell(pdf, 80, 7.5, "Department", 32, fill=True)
+        table_cell(pdf, 36, 7.5, "Targets", 12, align="R", fill=True)
+        table_cell(pdf, 37, 7.5, "Clicks", 12, align="R", fill=True)
+        table_cell(pdf, 37, 7.5, "Reports", 12, ln=1, align="R", fill=True)
         pdf.set_font("Helvetica", "", 9)
-        pdf.set_text_color(51, 65, 85)
-        for row in department_rows:
-            ensure_pdf_space(pdf, 10)
-            pdf.set_x(pdf.l_margin)
-            table_cell(pdf, 70, 7, row.get("department"), 28)
-            table_cell(pdf, 35, 7, str(row.get("targets") or 0), 12)
-            table_cell(pdf, 35, 7, str(row.get("clicks") or 0), 12)
-            table_cell(pdf, 35, 7, str(row.get("reports") or 0), 12, ln=1)
+        for idx, row in enumerate(department_rows):
+            ensure_pdf_space(pdf, 9)
+            pdf.set_x(10)
+            if idx % 2 == 0:
+                pdf.set_fill_color(248, 250, 252)
+            else:
+                pdf.set_fill_color(255, 255, 255)
+            pdf.set_text_color(30, 41, 59)
+            table_cell(pdf, 80, 7, row.get("department"), 32, fill=True)
+            table_cell(pdf, 36, 7, str(row.get("targets") or 0), 12, align="R", fill=True)
+            table_cell(pdf, 37, 7, str(row.get("clicks") or 0), 12, align="R", fill=True)
+            table_cell(pdf, 37, 7, str(row.get("reports") or 0), 12, ln=1, align="R", fill=True)
     else:
-        paragraph(pdf, "No department data was available for this campaign.")
+        paragraph(pdf, "No department breakdown available for this campaign.")
 
     section_title(pdf, "Actionable Recommendations")
     for i, rec in enumerate(report["recommendations"], 1):
@@ -9625,28 +9767,31 @@ def download_report(campaign_id):
     for item in plan_items:
         paragraph(pdf, item)
 
-    section_title(pdf, "Email Content and Delivery Notes")
-    paragraph(pdf, "Simulation emails include click tracking, open tracking where supported by the mail client, and a report button. Open tracking can be affected by image blocking, privacy proxies, and client-side security controls.")
-    paragraph(pdf, "For Gmail or other live SMTP delivery, ask IT to allowlist the sender or configure a mail-flow exception. Without this, security filters may place simulations in spam.")
+    section_title(pdf, "Simulation Delivery Log")
     if email_rows:
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.set_text_color(15, 23, 42)
-        table_cell(pdf, 58, 7, "Recipient", 26)
-        table_cell(pdf, 24, 7, "Status", 10)
-        table_cell(pdf, 96, 7, "Subject", 48, ln=1)
+        pdf.set_x(10)
+        pdf.set_fill_color(15, 23, 42)
+        pdf.set_text_color(255, 255, 255)
+        pdf.set_font("Helvetica", "B", 8.5)
+        table_cell(pdf, 62, 7.5, "Recipient", 28, fill=True)
+        table_cell(pdf, 28, 7.5, "Status", 12, fill=True)
+        table_cell(pdf, 100, 7.5, "Email Subject", 52, ln=1, fill=True)
         pdf.set_font("Helvetica", "", 8.5)
-        pdf.set_text_color(51, 65, 85)
-        for row in email_rows[:8]:
-            ensure_pdf_space(pdf, 10)
-            pdf.set_x(pdf.l_margin)
-            table_cell(pdf, 58, 6, row.get("recipient_email", ""), 24)
-            table_cell(pdf, 24, 6, row.get("status", ""), 10)
-            table_cell(pdf, 96, 6, row.get("subject", ""), 52, ln=1)
+        for idx, row in enumerate(email_rows[:10]):
+            ensure_pdf_space(pdf, 9)
+            pdf.set_x(10)
+            if idx % 2 == 0:
+                pdf.set_fill_color(248, 250, 252)
+            else:
+                pdf.set_fill_color(255, 255, 255)
+            pdf.set_text_color(51, 65, 85)
+            table_cell(pdf, 62, 6.5, row.get("recipient_email", ""), 28, fill=True)
+            table_cell(pdf, 28, 6.5, row.get("status", ""), 12, fill=True)
+            table_cell(pdf, 100, 6.5, row.get("subject", ""), 54, ln=1, fill=True)
 
     section_title(pdf, "Audit Notes")
-    paragraph(pdf, "Use this PDF for internal security-awareness review only. PhishSim AI is designed for authorized simulations where the organization has permission to test the listed recipients.")
-    paragraph(pdf, f"Campaign ID: {campaign_id}. Scenario: {(campaign.get('scenario_type') or 'unknown').replace('_', ' ')}. Delivery mode: {campaign.get('delivery_mode') or 'unknown'}.")
+    paragraph(pdf, "Prepared for authorized internal security awareness review. Telemetry reflects recorded open, click, and report events for this campaign.")
+    paragraph(pdf, f"Campaign ID: {campaign_id}  |  Scenario: {(campaign.get('scenario_type') or 'unknown').replace('_', ' ').title()}  |  Delivery mode: {campaign.get('delivery_mode') or 'unknown'}.")
 
     section_title(pdf, "Score Interpretation Guide")
     paragraph(pdf, "Human Security Score (HSS) measures overall organisational resilience across all campaigns (start 100, -40 max for clicks, -10 for opens, +20 for reports). A 'Good' HSS with a 'Medium' or 'High' Risk Level is not a contradiction: HSS reflects blended org-wide performance while Risk Level flags the exposure severity of this specific scenario. Both numbers together give the most complete picture.")

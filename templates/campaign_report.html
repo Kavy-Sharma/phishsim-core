@@ -95,10 +95,63 @@
     border-radius: 4px;
     background: linear-gradient(90deg, var(--primary), #0ea5e9);
   }
+  .clue-card {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-default) !important;
+    border-left: 3px solid var(--warning, #f59e0b) !important;
+    border-radius: 10px !important;
+    padding: 12px 14px !important;
+    gap: 6px !important;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .clue-card.clue-sev-high {
+    border-left-color: var(--danger, #ef4444) !important;
+  }
+  .clue-card.clue-spotted {
+    border-left-color: var(--success, #10b981) !important;
+  }
+  .clue-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  }
+  .clue-top {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+  .clue-title-inline {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .clue-rank-num {
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .clue-signal-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--warning, #f59e0b) 14%, transparent);
+    color: var(--warning, #d97706);
+  }
+  .clue-card.clue-sev-high .clue-signal-pill {
+    background: color-mix(in srgb, var(--danger, #ef4444) 12%, transparent);
+    color: var(--danger, #ef4444);
+  }
+  .clue-card.clue-spotted .clue-signal-pill {
+    background: color-mix(in srgb, var(--success, #10b981) 14%, transparent);
+    color: var(--success, #10b981);
+  }
 </style>
-{% if is_live %}
-<meta http-equiv="refresh" content="15">
-{% endif %}
 
 {# SAFE DEFENSIVE FALLBACKS FOR ANY CALLER (PREVENTS 500 UNDEFINED ERRORS) #}
 {% set hss_obj = hss or (report and report.hss) or {'score': 62, 'tier': 'amber', 'label': 'At Risk', 'terms': {'click_penalty': 15, 'open_penalty': 5, 'repeat_penalty': 2, 'report_bonus': 5}} %}
@@ -470,14 +523,16 @@
 
                 <div class="clues-list">
                     {% for clue in lure_obj.clues_missed %}
-                    <div class="clue-card clue-sev-{{ clue.severity }}">
+                    {% set is_spotted = 'Spotted' in (clue.click_weight or '') %}
+                    <div class="clue-card clue-sev-{{ clue.severity }} {% if is_spotted %}clue-spotted{% endif %}">
                         <div class="clue-top">
-                            <span class="clue-rank">#{{ loop.index }}</span>
-                            <span class="clue-trigger-badge">{{ clue.trigger }}</span>
-                            <span class="clue-weight">{{ clue.click_weight }}</span>
+                            <span class="clue-title-inline">
+                                <span class="clue-rank-num">#{{ loop.index }}</span>
+                                <span>{{ clue.title }}</span>
+                            </span>
+                            <span class="clue-signal-pill">{{ clue.click_weight }}</span>
                         </div>
-                        <h4 class="clue-name">{{ clue.title }}</h4>
-                        <p class="clue-desc">{{ clue.description }}</p>
+                        <p class="clue-desc" style="margin:0;font-size:12.5px;line-height:1.45;color:var(--text-secondary);">{{ clue.description }}</p>
                     </div>
                     {% endfor %}
                 </div>
@@ -1141,6 +1196,36 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     });
+
+    // 8b. SILENT BACKGROUND LIVE POLLING (Replaces disruptive full-page meta refresh)
+    {% if is_live and campaign.id %}
+    (function startSilentLivePolling() {
+        const pollInterval = setInterval(async () => {
+            try {
+                const res = await fetch('/api/campaign/{{ campaign.id }}/live-stats');
+                if (!res.ok) return;
+                const d = await res.json();
+                if (!d || !d.ok) return;
+                const statVals = document.querySelectorAll('.verdict-stats-grid .stat-value');
+                if (statVals.length >= 4) {
+                    statVals[0].textContent = d.emails_sent;
+                    statVals[1].textContent = d.opens;
+                    statVals[2].textContent = d.clicks;
+                    statVals[3].textContent = d.reports;
+                }
+                const ringVal = document.getElementById('ring-score-val');
+                if (ringVal && d.hss_score !== undefined) ringVal.textContent = d.hss_score;
+                if (!d.is_live) {
+                    clearInterval(pollInterval);
+                    const livePill = document.querySelector('.live-pill');
+                    if (livePill) {
+                        livePill.outerHTML = '<span class="badge-completed"><i class="ti ti-check"></i> Simulation Concluded</span>';
+                    }
+                }
+            } catch (e) {}
+        }, 15000);
+    })();
+    {% endif %}
 
     // 9. COPY SUMMARY TO CLIPBOARD
     function copyExecutiveSummary() {
