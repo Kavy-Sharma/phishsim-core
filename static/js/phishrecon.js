@@ -2565,8 +2565,10 @@ function renderMapLegend(state) {
   if (noticeEl) {
     const emailAuth = state.checks.email_auth?.data || state.email_auth;
     const emailStatus = state.checks.email_auth?.status || state.email_auth?.status;
-    const isMissingDmarc = emailAuth && (emailAuth.dmarc?.status === 'missing' || !emailAuth.dmarc?.record);
-    const isMissingSpf = emailAuth && (emailAuth.spf?.status === 'missing' || !emailAuth.spf?.record);
+    const dmarcSt = emailAuth?.dmarc?.status;
+    const spfSt = emailAuth?.spf?.status;
+    const isMissingDmarc = Boolean(emailAuth && (!dmarcSt || dmarcSt === 'missing'));
+    const isMissingSpf = Boolean(emailAuth && (!spfSt || spfSt === 'missing'));
 
     if (emailStatus === 'ok' && (isMissingDmarc || isMissingSpf)) {
       noticeEl.replaceChildren();
@@ -3053,8 +3055,8 @@ function generateFindings(state) {
 
   // Rule 0: Email Authentication (missing DMARC/SPF -> Fix now; p=none or softfail or >10 lookups -> Worth a look)
   if (emailAuth && (emailStatus === 'ok' || emailAuth.dmarc || emailAuth.spf)) {
-    const isMissingDmarc = emailAuth.dmarc?.status === 'missing' || !emailAuth.dmarc?.record;
-    const isMissingSpf = emailAuth.spf?.status === 'missing' || !emailAuth.spf?.record;
+    const isMissingDmarc = !emailAuth.dmarc?.status || emailAuth.dmarc?.status === 'missing';
+    const isMissingSpf = !emailAuth.spf?.status || emailAuth.spf?.status === 'missing';
     const isOpenSpf = emailAuth.spf?.status === 'open';
 
     if (isMissingDmarc || isMissingSpf || isOpenSpf) {

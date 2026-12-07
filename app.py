@@ -14040,9 +14040,16 @@ def calculate_exposure_score(rdap, ssl, lookalikes, subdomains, surface, email_a
     assessable_points = 0
 
     # 1. Look-alike domains that resolve off the brand's own infrastructure (<=25)
+    # Weight active web-serving sites (HTTP 200) higher than passive/404/no-answer DNS resolutions
     if lookalikes.get("status") == "ok":
         assessable_points += EXPOSURE_WEIGHTS["lookalikes"]
-        pts = min(lookalikes.get("live_count", 0) * 8, EXPOSURE_WEIGHTS["lookalikes"])
+        live_list = lookalikes.get("live_lookalikes") or []
+        if live_list:
+            active_200 = sum(1 for item in live_list if item.get("web_status") == "active" and item.get("http_code") == 200)
+            other_live = max(0, len(live_list) - active_200)
+            pts = min(active_200 * 6 + min(other_live * 2, 10), EXPOSURE_WEIGHTS["lookalikes"])
+        else:
+            pts = min(lookalikes.get("live_count", 0) * 4, 12)
     else:
         pts = 0
         incomplete.append("look-alike domains")
@@ -14086,11 +14093,17 @@ def calculate_exposure_score(rdap, ssl, lookalikes, subdomains, surface, email_a
     score += pts
     breakdown["ssl_points"] = pts
 
-    # 5. Public subdomains (<=10)
+    # 5. Public subdomains (<=10) — focus on exposed non-production/sensitive prefixes
     if subdomains.get("status") == "ok":
         assessable_points += EXPOSURE_WEIGHTS["subdomains"]
+        sub_list = subdomains.get("subdomains") or []
+        risky_tokens = ("staging", "stage", "dev", "test", "qa", "uat", "vpn", "admin", "internal", "sandbox", "beta")
+        risky_count = sum(1 for s in sub_list if any(tok in str(s).lower().split(".")[0] for tok in risky_tokens))
         n = subdomains.get("total", 0)
-        pts = 10 if n > 15 else 7 if n >= 8 else 3 if n >= 1 else 0
+        if risky_count > 0:
+            pts = min(risky_count * 2 + (2 if n > 15 else 0), EXPOSURE_WEIGHTS["subdomains"])
+        else:
+            pts = 3 if n > 20 else 2 if n >= 8 else 1 if n >= 1 else 0
     else:
         pts = 0
         incomplete.append("subdomain discovery")
