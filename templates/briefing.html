@@ -8,11 +8,20 @@
 
 {% block content %}
 <style>
+  #bf-print-header { display: none; }
   @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body { background: #ffffff !important; color: #111827 !important; }
     #navbar, #demo-session-ribbon, #pb-host, .app-bottom-nav, .app-footer, .bf-pills-group, .bf-action-btn, .bf-drawer-backdrop {
       display: none !important;
+    }
+    #bf-print-header {
+      display: flex !important;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+      border-bottom: 2px solid #0d9488;
     }
     .bf-page, .bf-sheet, .bf-section {
       background: #ffffff !important;
@@ -25,6 +34,16 @@
 <main class="bf-page" role="main" aria-label="Executive Risk Briefing">
   
   <article class="bf-sheet" role="article">
+    <div id="bf-print-header">
+      <div>
+        <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0d9488;">PhishSim AI &middot; Organizational Risk Intelligence</div>
+        <div style="font-size:18px;font-weight:700;color:#111827;margin-top:2px;">Executive Risk Briefing</div>
+      </div>
+      <div style="text-align:right;font-size:11px;color:#4b5563;">
+        <div>Domain: <strong>{{ company_domain or 'Organization' }}</strong></div>
+        <div>Report Rate: <strong>{{ report_rate }}%</strong> &middot; Click Rate: <strong>{{ click_rate }}%</strong></div>
+      </div>
+    </div>
     
     <!-- ── Sample State Notice (When 0 campaigns launched) ── -->
     {% if is_sample %}
