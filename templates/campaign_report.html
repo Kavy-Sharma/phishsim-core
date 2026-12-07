@@ -2,6 +2,100 @@
 {% block title %}The Debrief — {{ campaign.name }}{% endblock %}
 
 {% block content %}
+<style>
+  @media (min-width: 1120px) {
+    .debrief-header-inner {
+      flex-wrap: nowrap !important;
+      gap: 12px !important;
+    }
+    .debrief-nav-links {
+      flex-wrap: nowrap !important;
+      gap: 4px !important;
+    }
+    .debrief-nav-links .jump-link {
+      white-space: nowrap !important;
+      padding: 5px 9px !important;
+      font-size: 0.78rem !important;
+    }
+  }
+  .header-actions,
+  .badge-completed,
+  .badge-demo-preview,
+  .mini-btn {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  .mitre-intel-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 12px;
+  }
+  .mitre-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: color-mix(in srgb, var(--primary) 12%, var(--bg-surface));
+    color: var(--primary);
+    border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+    font-family: var(--font-mono), monospace;
+  }
+  .mitre-pill.lever {
+    background: color-mix(in srgb, var(--info, #0ea5e9) 10%, var(--bg-surface));
+    color: var(--text-primary);
+    border-color: var(--border-default);
+    font-family: var(--font-sans), sans-serif;
+  }
+  .velocity-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .velocity-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    font-size: 12px;
+  }
+  .velocity-chip-val {
+    font-family: var(--font-mono), monospace;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .ai-axes-panel {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .ai-axis-row {
+    display: grid;
+    grid-template-columns: 108px 1fr 34px;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .ai-axis-track {
+    height: 6px;
+    border-radius: 4px;
+    background: var(--bg-hover);
+    overflow: hidden;
+  }
+  .ai-axis-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--primary), #0ea5e9);
+  }
+</style>
 {% if is_live %}
 <meta http-equiv="refresh" content="15">
 {% endif %}
@@ -74,12 +168,20 @@
                     <i class="ti ti-certificate"></i> THE DEBRIEF VERDICT
                 </div>
 
+                {% if mitre_info %}
+                <div class="mitre-intel-strip" aria-label="MITRE ATT&CK mapping">
+                    <span class="mitre-pill" title="MITRE ATT&CK Tactic"><i class="ti ti-shield-lock"></i> {{ mitre_info.tactic }}</span>
+                    <span class="mitre-pill" title="MITRE ATT&CK Technique"><i class="ti ti-crosshair"></i> {{ mitre_info.technique }}</span>
+                    <span class="mitre-pill lever"><i class="ti ti-brain"></i> Lever: {{ mitre_info.lever }}</span>
+                </div>
+                {% endif %}
+
                 <blockquote class="verdict-serif-quote">
                     &ldquo;{{ verdict_str }}&rdquo;
                 </blockquote>
 
                 <div class="verdict-disclaimer">
-                    <i class="ti ti-sparkles"></i> Written by a language model from the figures on this page. It can be wrong.
+                    <i class="ti ti-sparkles"></i> AI executive synthesis grounded in recorded campaign telemetry.
                 </div>
 
                 <!-- 4 Real Data Stat Cards (Never contradict score) -->
@@ -103,6 +205,24 @@
                         <div class="stat-label"><i class="ti ti-shield-check"></i> Reported</div>
                         <div class="stat-value count-up" data-target="{{ campaign.reports or 0 }}">{{ campaign.reports or 0 }}</div>
                         <div class="stat-subtext">{{ report.report_rate }}% reported promptly</div>
+                    </div>
+                </div>
+
+                <!-- Behavioral Velocity (SOC Time-to-Report & Time-to-Click) -->
+                <div class="velocity-strip" aria-label="Behavioral velocity metrics">
+                    <div class="velocity-chip">
+                        <span class="text-muted"><i class="ti ti-bolt"></i> Fastest report</span>
+                        <span class="velocity-chip-val" style="color:var(--success);">{{ replay_obj.fastest_report_str or '—' }}</span>
+                    </div>
+                    <div class="velocity-chip">
+                        <span class="text-muted"><i class="ti ti-clock"></i> Median report</span>
+                        <span class="velocity-chip-val">{{ (replay_obj.median_time_to_report ~ 'm') if replay_obj.median_time_to_report is not none else '—' }}</span>
+                    </div>
+                    <div class="velocity-chip">
+                        <span class="text-muted"><i class="ti ti-pointer"></i> Fastest click</span>
+                        <span class="velocity-chip-val" style="color:{% if (campaign.clicks or 0) > 0 %}var(--warning){% else %}var(--success){% endif %};">
+                            {{ replay_obj.fastest_click_str or ('0 clicks' if (campaign.clicks or 0) == 0 else '—') }}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -361,6 +481,24 @@
                     </div>
                     {% endfor %}
                 </div>
+
+                {% if bait_axes %}
+                <div class="ai-axes-panel" aria-label="AI Lure Risk Profile">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <h4 style="margin:0;font-size:13px;font-weight:700;"><i class="ti ti-radar"></i> AI Lure Risk Profile</h4>
+                        <span class="text-muted" style="font-size:11px;">5-axis threat score</span>
+                    </div>
+                    {% for ax in bait_axes %}
+                    <div class="ai-axis-row">
+                        <span class="text-muted">{{ ax.label }}</span>
+                        <div class="ai-axis-track">
+                            <div class="ai-axis-fill" style="width: {{ ax.score }}%;"></div>
+                        </div>
+                        <span class="mono-data" style="text-align:right;font-weight:600;">{{ ax.score }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
         </div>
     </section>

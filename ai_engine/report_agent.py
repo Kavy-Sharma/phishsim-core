@@ -466,12 +466,14 @@ def build_attack_replay_timeline(campaign, emails_sent_rows=None, events_rows=No
                         max_time = e_time
 
         if min_time and max_time:
-            total_duration_sec = max(1, int((max_time - min_time).total_seconds()))
+            raw_dur = int((max_time - min_time).total_seconds())
+            total_duration_sec = max(1, raw_dur)
+            lane_fallback_pct = {"sent": 6.0, "opened": 30.0, "clicked": 56.0, "submitted": 78.0, "reported": 92.0}
             ev_id = 1
             for es in emails_sent_rows:
                 s_time = _to_naive_dt(es.get("sent_at")) or min_time
                 diff_sec = max(0, int((s_time - min_time).total_seconds()))
-                pct = round((diff_sec / total_duration_sec) * 100, 1)
+                pct = lane_fallback_pct["sent"] if raw_dur <= 10 else round((diff_sec / total_duration_sec) * 100, 1)
                 name = es.get("recipient_name") or es.get("name") or es.get("recipient_email", "").split("@")[0].replace(".", " ").title()
                 dept = es.get("department") or "Operations"
                 events.append({
@@ -528,7 +530,7 @@ def build_attack_replay_timeline(campaign, emails_sent_rows=None, events_rows=No
                             "department": dept,
                             "action_label": lane.capitalize(),
                             "time_to_click_str": f"{time_from_send // 60} min" if time_from_send >= 60 else f"{time_from_send}s",
-                            "percent": pct
+                            "percent": lane_fallback_pct.get(lane, 50.0) if raw_dur <= 10 else pct
                         })
                         ev_id += 1
 
@@ -691,6 +693,18 @@ def build_attack_replay_timeline(campaign, emails_sent_rows=None, events_rows=No
         ev["display_time"] = ev.get("timestamp_str", "")
         ev["time_to_action"] = ev.get("time_offset_formatted", "")
 
+    def _fmt_dur(secs):
+        if secs is None:
+            return None
+        secs = max(1, int(secs))
+        if secs < 60:
+            return f"{secs}s"
+        m, s = divmod(secs, 60)
+        return f"{m}m {s}s" if s else f"{m}m"
+
+    fastest_click_str = _fmt_dur(min(times_to_click)) if times_to_click else None
+    fastest_report_str = _fmt_dur(min(times_to_report)) if times_to_report else None
+
     total_dur_sec = total_duration_sec if 'total_duration_sec' in locals() else 4800
     return {
         "events": events,
@@ -703,6 +717,8 @@ def build_attack_replay_timeline(campaign, emails_sent_rows=None, events_rows=No
         "total_duration_minutes": max(1, round(total_dur_sec / 60)),
         "median_time_to_click": median_click_min,
         "median_time_to_report": median_report_min,
+        "fastest_click_str": fastest_click_str,
+        "fastest_report_str": fastest_report_str,
         "attacker_lead_time": (median_report_min - median_click_min) if (median_click_min and median_report_min) else None,
         "key_insight": key_insight,
         "total_duration_sec": total_dur_sec
@@ -914,7 +930,10 @@ def get_scenario_lure_and_clues(scenario_key, domain="company.com", click_count=
         c_copy["description"] = c.get("detail", "")
         c_copy["trigger"] = c.get("title", "")
         c_copy["severity"] = "high" if c.get("missed_pct", 0) >= 70 else "medium"
-        c_copy["click_weight"] = f"{c.get('missed_pct')}% missed"
+        if click_count == 0:
+            c_copy["click_weight"] = "Spotted (0% clicked)"
+        else:
+            c_copy["click_weight"] = f"High-risk signal" if c_copy["severity"] == "high" else "Medium-risk signal"
         clues_missed.append(c_copy)
     res["clues_missed"] = clues_missed
     return res

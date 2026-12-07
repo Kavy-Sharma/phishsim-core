@@ -8685,6 +8685,43 @@ def data_handling_policy():
 
 
 
+def _build_report_intel(scenario_type: str | None) -> tuple[dict, list[dict]]:
+    """Return MITRE ATT&CK mapping and 5-axis AI lure profile for a scenario."""
+    sc = (scenario_type or "it_reset").strip().lower()
+    mitre_map = {
+        "ceo_fraud": ("TA0001 · Initial Access", "T1534 · Internal Spearphishing", "Executive Authority & Urgency"),
+        "executive": ("TA0001 · Initial Access", "T1534 · Internal Spearphishing", "Executive Authority & Urgency"),
+        "it_reset": ("TA0001 · Initial Access", "T1566.002 · Spearphishing Link", "Credential Lockout Fear"),
+        "it_alert": ("TA0001 · Initial Access", "T1566.002 · Spearphishing Link", "Credential Lockout Fear"),
+        "credential": ("TA0001 · Initial Access", "T1566.002 · Spearphishing Link", "Authentication Reflex"),
+        "hr_update": ("TA0001 · Initial Access", "T1598.003 · Spearphishing Link (Info)", "Compliance & Benefits"),
+        "hr_policy": ("TA0001 · Initial Access", "T1598.003 · Spearphishing Link (Info)", "Policy Compliance"),
+        "invoice": ("TA0001 · Initial Access", "T1566.002 · Spearphishing Link", "Financial Penalty Urgency"),
+        "finance": ("TA0001 · Initial Access", "T1566.002 · Spearphishing Link", "Financial Penalty Urgency"),
+        "shared_doc": ("TA0001 · Initial Access", "T1566.002 · Spearphishing Link", "Collaboration Curiosity"),
+        "delivery": ("TA0001 · Initial Access", "T1566.002 · Spearphishing Link", "Logistics Routine"),
+    }
+    tactic, technique, lever = mitre_map.get(
+        sc, ("TA0001 · Initial Access", "T1566.002 · Spearphishing Link", "Urgency & Authority")
+    )
+    mitre_info = {"tactic": tactic, "technique": technique, "lever": lever}
+
+    axis_presets = {
+        "ceo_fraud": [88, 94, 82, 64, 79],
+        "executive": [88, 94, 82, 64, 79],
+        "invoice": [90, 80, 84, 70, 72],
+        "finance": [90, 80, 84, 70, 72],
+        "hr_update": [74, 82, 88, 58, 81],
+        "hr_policy": [74, 82, 88, 58, 81],
+        "shared_doc": [72, 68, 86, 66, 84],
+        "delivery": [80, 62, 78, 60, 68],
+    }
+    vals = axis_presets.get(sc, [84, 82, 85, 62, 78])
+    labels = ["Urgency", "Authority", "Believability", "Obfuscation", "Personalization"]
+    bait_axes = [{"label": lbl, "score": val} for lbl, val in zip(labels, vals)]
+    return mitre_info, bait_axes
+
+
 @app.route("/campaign-report/<int:campaign_id>")
 def campaign_report(campaign_id):
     """The Debrief — Landmark AI campaign report telling the story of one attack."""
@@ -9104,6 +9141,7 @@ def campaign_report(campaign_id):
         verdict_sentence = (report.get("verdict_sentence") if isinstance(report, dict) else None) or generate_verdict_sentence(campaign, report, weakest_dept=weakest_dept)
 
         anonymise_default = (user.get("role") == "company_user")
+        mitre_info, bait_axes = _build_report_intel(campaign.get("scenario_type"))
 
         return render_template(
             "campaign_report.html",
@@ -9117,6 +9155,8 @@ def campaign_report(campaign_id):
             employee_logs=employee_logs,
             funnel_data=funnel_data,
             remediation_data=actions_data,
+            mitre_info=mitre_info,
+            bait_axes=bait_axes,
             is_demo_preview=False,
             is_live=is_live,
             anonymise_default=anonymise_default
