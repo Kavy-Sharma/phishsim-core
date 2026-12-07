@@ -11247,15 +11247,18 @@ Write in a professional intelligence briefing tone. Output plain text only, no m
         except Exception as e:
             continue
     
+    rep_n = int(campaign_data.get('repeatOffenders', 0) or 0)
+    rep_phrase = "1 repeat clicker has" if rep_n == 1 else f"{rep_n} repeat clickers have"
+    top_dept = campaign_data.get('highestRiskDepartment', 'exposed departments')
     return (
         f"Security Intelligence Briefing Summary:\n\n"
         f"Based on your campaign data, the organization has run {campaign_data.get('totalCampaigns', 0)} campaigns targeting "
         f"{campaign_data.get('totalEmployees', 0)} employees. The current overall click rate is {campaign_data.get('clickRate', 0.0)}% "
         f"against a report rate of {campaign_data.get('reportRate', 0.0)}%. The department showing the highest susceptibility "
-        f"is {campaign_data.get('highestRiskDepartment', 'All Departments')} at a {campaign_data.get('highestRiskClickRate', 0.0)}% click rate.\n\n"
-        f"A total of {campaign_data.get('repeatOffenders', 0)} repeat offenders have clicked simulation links 3 or more times, "
+        f"is {top_dept} at a {campaign_data.get('highestRiskClickRate', 0.0)}% click rate.\n\n"
+        f"A total of {rep_phrase} clicked simulation links 3 or more times, "
         f"and {campaign_data.get('neverReported', 0)} employees have never reported a simulation event. "
-        f"Targeted remediation training is recommended for {campaign_data.get('highestRiskDepartment', 'exposed departments')}."
+        f"Targeted remediation training is recommended for {top_dept}."
     )
 
 def get_recent_activity_data(user, limit=20):
@@ -11268,21 +11271,31 @@ def get_recent_activity_data(user, limit=20):
         else:
             where_clause = "c.user_id = %s"
             params = (user["id"],)
-        
+
         cursor.execute(f"""
-            SELECT 
-              se.action,
-              se.created_at,
-              se.recipient_email,
-              c.name as campaign_name,
+            SELECT
+              CASE ev.event_type
+                WHEN 'open' THEN 'opened'
+                WHEN 'click' THEN 'clicked'
+                WHEN 'submit' THEN 'submitted'
+                WHEN 'report' THEN 'reported'
+                ELSE ev.event_type
+              END AS action,
+              ev.created_at,
+              es.recipient_email,
+              c.name AS campaign_name,
               c.scenario_type
-            FROM simulation_events se
-            JOIN campaigns c ON se.campaign_id = c.id
+            FROM events ev
+            JOIN emails_sent es ON ev.tracking_id = es.tracking_id
+            JOIN campaigns c ON es.campaign_id = c.id
             WHERE {where_clause}
-            ORDER BY se.created_at DESC
+            ORDER BY ev.created_at DESC
             LIMIT %s
         """, params + (limit,))
-        return cursor.fetchall()
+        rows = cursor.fetchall()
+        if rows:
+            return rows
+        return []
     finally:
         cursor.close()
         db.close()
@@ -11312,7 +11325,7 @@ def generate_real_alerts(campaign_data):
     if repeat_offenders > 0:
         alerts.append({
             'severity': 'HIGH',
-            'title': f"{repeat_offenders} employees have clicked phishing links multiple times",
+            'title': f"{repeat_offenders} employee has clicked phishing links multiple times" if repeat_offenders == 1 else f"{repeat_offenders} employees have clicked phishing links multiple times",
             'detail': "Repeat clickers represent your highest organizational vulnerability. Consider 1-on-1 coaching.",
             'time': 'All-time data'
         })
@@ -11641,6 +11654,31 @@ def risk_briefing():
                     "click_rate": round((c_clicks / c_sent) * 100, 1)
                 })
 
+            # Compute actual highest-risk department
+            highest_dept_name = "General Staff"
+            highest_dept_rate = click_rate
+            try:
+                cursor.execute(f"""
+                    SELECT COALESCE(NULLIF(TRIM(emp.department), ''), 'General Staff') AS dept,
+                           COUNT(DISTINCT emp.id) AS dept_emp,
+                           COUNT(DISTINCT CASE WHEN ev.event_type = 'click' THEN emp.id END) AS dept_clicks
+                    FROM employees emp
+                    JOIN campaigns c ON emp.campaign_id = c.id
+                    LEFT JOIN emails_sent es ON es.campaign_id = emp.campaign_id AND es.recipient_email = emp.email
+                    LEFT JOIN events ev ON ev.tracking_id = es.tracking_id
+                    WHERE {where_clause}
+                    GROUP BY dept
+                    HAVING dept_emp > 0
+                    ORDER BY (dept_clicks / dept_emp) DESC, dept_clicks DESC
+                    LIMIT 1
+                """, params)
+                d_row = cursor.fetchone()
+                if d_row and d_row.get("dept"):
+                    highest_dept_name = d_row["dept"]
+                    highest_dept_rate = round((int(d_row.get("dept_clicks") or 0) / max(1, int(d_row.get("dept_emp") or 1))) * 100, 1)
+            except Exception:
+                pass
+
             # AI Note (Secondary, clearly labelled)
             campaign_data_summary = {
                 "totalCampaigns": len(all_chronological_campaigns),
@@ -11648,8 +11686,8 @@ def risk_briefing():
                 "clickRate": click_rate,
                 "reportRate": report_rate,
                 "repeatOffenders": repeat_offenders,
-                "highestRiskDepartment": "All Departments",
-                "highestRiskClickRate": click_rate,
+                "highestRiskDepartment": highest_dept_name,
+                "highestRiskClickRate": highest_dept_rate,
                 "neverReported": 0,
                 "mostClickedScenario": campaign_stats[0].get("scenario_type", "Standard Phishing") if campaign_stats else "Standard Phishing",
                 "bestCampaign": campaign_stats[0].get("name", "Baseline") if campaign_stats else "Baseline",

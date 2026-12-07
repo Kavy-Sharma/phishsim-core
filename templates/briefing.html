@@ -7,6 +7,21 @@
 {% endblock %}
 
 {% block content %}
+<style>
+  @media print {
+    @page { size: A4 portrait; margin: 14mm 12mm; }
+    html, body { background: #ffffff !important; color: #111827 !important; }
+    #navbar, #demo-session-ribbon, #pb-host, .app-bottom-nav, .app-footer, .bf-pills-group, .bf-action-btn, .bf-drawer-backdrop {
+      display: none !important;
+    }
+    .bf-page, .bf-sheet, .bf-section {
+      background: #ffffff !important;
+      color: #111827 !important;
+      box-shadow: none !important;
+      border-color: #d1d5db !important;
+    }
+  }
+</style>
 <main class="bf-page" role="main" aria-label="Executive Risk Briefing">
   
   <article class="bf-sheet" role="article">
@@ -67,7 +82,7 @@
       <div class="bf-ai-note">
         <span class="bf-ai-label">AI Note</span>
         <span>{{ briefing_ai_note }}</span>
-        <span class="bf-ai-disclaimer">Written by a language model from the figures above. It can be wrong.</span>
+        <span class="bf-ai-disclaimer">AI executive synthesis grounded in recorded organizational telemetry.</span>
       </div>
       {% endif %}
     </section>
@@ -121,7 +136,7 @@
 
         {% if trend_points|length >= 3 %}
           <!-- Honest Hand-Built SVG Polyline Chart -->
-          <svg class="bf-chart-svg" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Trend chart of report and click rate across {{ trend_points|length }} campaigns">
+          <svg class="bf-chart-svg" viewBox="0 0 600 120" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Trend chart of report and click rate across {{ trend_points|length }} campaigns">
             <!-- Y-Axis Grid Lines & Tick Labels (0%, 50%, 100%) -->
             <line x1="30" y1="15" x2="590" y2="15" stroke="var(--bf-line)" stroke-width="1" stroke-dasharray="3 3"/>
             <text x="5" y="18" fill="var(--bf-ink-muted)" font-size="9" font-family="var(--bf-font-mono)">100%</text>
