@@ -1523,14 +1523,17 @@
       return;
     }
 
-    // / key opens search when not typing (yields to in-page search if present)
+    // / key opens search when not typing (yields to in-page search / domain input if present)
     if (e.key === '/' && !isTyping) {
-      const pageSearch = document.getElementById('campaign-search-input');
-      if (pageSearch) {
-        return; // Yield to in-page campaign search handler
+      if (document.getElementById('campaign-search-input') || document.getElementById('pr-domain-input')) {
+        return; // Yield to in-page search / PhishRecon domain input
       }
       e.preventDefault();
       openCommandPalette();
+    }
+    if (e.key === 'Escape' && paletteDialog && paletteDialog.hasAttribute('open')) {
+      e.preventDefault();
+      closeCommandPalette();
     }
   });
 

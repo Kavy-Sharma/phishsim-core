@@ -5435,6 +5435,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const isInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
       if (!isInput && domainInput) {
         e.preventDefault();
+        e.stopPropagation();
         domainInput.focus();
         domainInput.select();
       }
@@ -5447,7 +5448,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateFavicon('');
       }
     }
-  });
+  }, { capture: true });
 
   // URL Bootstrapping & Idle Sample State Logic (Section 3 & 6)
   const sampleVariant = getSampleVariantFromUrl();
