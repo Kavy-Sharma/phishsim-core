@@ -2705,6 +2705,77 @@ body.light-theme .ha-decoding-line.done .step-text {
     border-color: rgba(255, 255, 255, 0.25);
 }
 
+body.light-theme .ha-replay-btn {
+    color: #0369a1 !important;
+    background: rgba(14, 165, 233, 0.12) !important;
+    border-color: rgba(14, 165, 233, 0.45) !important;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.12);
+}
+body.light-theme .ha-replay-btn:hover:not(:disabled) {
+    background: rgba(14, 165, 233, 0.22) !important;
+    color: #0c4a6e !important;
+    border-color: rgba(14, 165, 233, 0.7) !important;
+}
+body.light-theme .ha-replay-btn.secondary {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #334155 !important;
+}
+body.light-theme .ha-replay-btn.secondary:hover {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+/* Creative staggered card & hop reveals + Print PDF */
+@keyframes haSlideReveal {
+    from { opacity: 0; transform: translateY(12px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ha-auth-card,
+.ha-intel-item,
+.ha-hop-card {
+    animation: haSlideReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.ha-auth-card:nth-child(1) { animation-delay: 0.04s; }
+.ha-auth-card:nth-child(2) { animation-delay: 0.10s; }
+.ha-auth-card:nth-child(3) { animation-delay: 0.16s; }
+.ha-auth-card:hover,
+.ha-intel-item:hover {
+    transform: translateY(-2px);
+}
+.ha-analyze-btn {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
+}
+.ha-analyze-btn:hover {
+    transform: translateY(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+    .ha-auth-card, .ha-intel-item, .ha-hop-card {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+@media print {
+    html, body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    .navbar, #demo-session-ribbon, .sandbox-banner, #pb-host, .site-footer, footer,
+    .ha-summary-actions, .ha-replay-controls-group, #ha-input-card {
+        display: none !important;
+    }
+    .ha-card, .ha-results-shell {
+        box-shadow: none !important;
+        border-color: #cbd5e1 !important;
+        background: #ffffff !important;
+    }
+}
+
 /* ── New Scan Confirmation Modal Overlay ───────────────────────── */
 .ha-results-blurred {
     filter: blur(10px) brightness(0.55);
@@ -4084,7 +4155,10 @@ body.light-theme .ha-toast-notice,
                         <span class="ha-summary-pill" id="pill-alignment">ALIGNMENT —</span>
                     </div>
                 </div>
-                <div class="ha-summary-actions">
+                <div class="ha-summary-actions" style="display:flex;gap:8px;align-items:center;">
+                    <button class="ha-reset-btn" onclick="window.print()">
+                        <i class="ti ti-printer"></i> EXPORT PDF
+                    </button>
                     <button class="ha-reset-btn" onclick="promptNewScanConfirmation()">
                         <i class="ti ti-refresh"></i> NEW SCAN
                     </button>
@@ -6003,7 +6077,10 @@ function renderForensicResults(data) {
         const spfStatus = data.auth.spf?.status || 'info';
         const dkimStatus = data.auth.dkim?.status || 'info';
         const dmarcStatus = data.auth.dmarc?.status || 'info';
-        const alignStatus = (data.mismatch_status === 'fail' || data.return_path_mismatch) ? 'fail' : 'pass';
+        const fromDom = (data.from_domain || data.sender_domain || '').toLowerCase();
+        const rpDom = (data.return_path_domain || data.envelope_domain || '').toLowerCase();
+        const domainMismatch = Boolean(fromDom && rpDom && fromDom !== rpDom && !rpDom.endsWith('.' + fromDom));
+        const alignStatus = (dmarcStatus === 'fail' || data.mismatch_status === 'fail' || data.return_path_mismatch || data.dmarc_alignment === 'fail' || domainMismatch) ? 'fail' : 'pass';
 
         const updatePill = (id, label, status) => {
             const el = document.getElementById(id);
