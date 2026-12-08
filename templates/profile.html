@@ -18,7 +18,7 @@
             <div style="display: flex; align-items: center; gap: 10px;">
                 <span class="badge {% if user.role in ('admin', 'pro') %}badge-primary{% else %}badge-neutral{% endif %}" style="font-size: 0.82rem; padding: 6px 12px; border-radius: var(--radius-full); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">
                     <i class="ti {% if user.role == 'admin' %}ti-shield-lock{% elif user.role == 'pro' %}ti-crown{% else %}ti-user{% endif %}" style="margin-right: 4px;"></i>
-                    {{ user.role }} Plan
+                    {% if user.role == 'admin' %}Admin Plan{% elif user.role == 'pro' %}Pro Plan{% else %}Starter Plan{% endif %}
                 </span>
             </div>
         </div>
@@ -739,11 +739,11 @@
 @media (max-width: 820px) {
     .profile-nav-card {
         position: static;
-        overflow-x: auto;
     }
     .profile-nav-list {
         flex-direction: row;
-        overflow-x: auto;
+        flex-wrap: wrap;
+        gap: 6px;
     }
 }
 
