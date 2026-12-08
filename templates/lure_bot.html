@@ -6736,6 +6736,46 @@
           text: "Here is the composite exposure score, risk posture rating, and prioritized findings checklist to remediate brand spoofing risks.",
           path: "/exposure-report"
         }
+      ],
+      sample_debrief: [
+        {
+          targetId: "verdict",
+          title: "1. The 5-Second Executive Verdict",
+          text: "Hey! I'm Lure — let me walk you through this report in 20 seconds. Up top is your executive cheat sheet: one plain-English headline, MITRE ATT&CK tags, and a 0–100 Human Risk Score any leader grasps immediately.",
+          path: "/reports-demo"
+        },
+        {
+          targetId: "replay",
+          title: "2. Watch the Click-vs-Report Race",
+          text: "Watch the timing gap: median click took 6 minutes, while median report took 38 minutes. I'll hit Replay now so you can watch how fast the attack unfolded.",
+          path: "/reports-demo",
+          autoAction: () => {
+            const btn = document.getElementById('btn-replay-play');
+            if (btn) btn.click();
+          }
+        },
+        {
+          targetId: "why-it-worked",
+          title: "3. Clues People Missed",
+          text: "Instead of guessing why employees clicked, our AI highlights the exact urgency traps, domain spoofs, and secrecy clauses inside the email — let me light them up for you.",
+          path: "/reports-demo",
+          autoAction: () => {
+            const cb = document.getElementById('toggle-trigger-highlights');
+            if (cb && !cb.checked) cb.click();
+          }
+        },
+        {
+          targetId: "who-exposed",
+          title: "4. Pinpoint Vulnerable Teams",
+          text: "Not every department fails equally: Finance clicked at 60% while Engineering stayed at 0%. You can also anonymise names with one click before sharing with leadership.",
+          path: "/reports-demo"
+        },
+        {
+          targetId: "remediation",
+          title: "5. Turn Insights Into Action",
+          text: "Reports don't stop breaches — action does. From here, one click assigns targeted training, schedules a Finance follow-up drill, or exports your board PDF!",
+          path: "/reports-demo"
+        }
       ]
     };
     let wtActive = false;
@@ -7635,9 +7675,17 @@
         name: "Domain Exposure Tour",
         desc: "A 4-step walkthrough of corporate domain attack surface audits, look-alike resolution, and exposure scoring.",
         icon: "ti ti-radar",
-        color: "var(--primary)",
+        color: "#0d9488",
         category: "Standalone Forensic Tools",
         tier: "standard"
+      },
+      sample_debrief: {
+        name: "20s Sample AI Report Tour",
+        desc: "A narrated 5-stop tour of the Executive Debrief: Verdict, Attack Replay, Clues Missed, Team Exposure, and Remediation.",
+        icon: "ti ti-sparkles",
+        color: "#0d9488",
+        category: "Core Simulator Tours",
+        tier: "start"
       }
     };
 
@@ -7820,10 +7868,60 @@
       });
     };
 
-    window.startWalkthrough = function(pageKey) {
+    let wtAutoPlay = false;
+    let wtAutoTimer = null;
+    let wtVoiceOn = false;
+
+    function stopWtAutoNarrate() {
+      if (wtAutoTimer) {
+        clearTimeout(wtAutoTimer);
+        wtAutoTimer = null;
+      }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    function speakWtStep(step) {
+      if (!wtVoiceOn || !('speechSynthesis' in window) || !step) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance((step.title || '') + '. ' + (step.text || ''));
+        u.rate = 1.03;
+        u.pitch = 1.02;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    window.toggleWtAutoPlay = function() {
+      wtAutoPlay = !wtAutoPlay;
+      if (!wtAutoPlay) {
+        stopWtAutoNarrate();
+      }
+      renderWalkthroughBubble();
+      if (wtAutoPlay && wtCurrentStep < wtSteps.length - 1) {
+        wtAutoTimer = setTimeout(() => {
+          if (wtActive && wtAutoPlay) nextWalkthroughStepBtn();
+        }, 5500);
+      }
+    };
+
+    window.toggleWtVoice = function() {
+      wtVoiceOn = !wtVoiceOn;
+      if (!wtVoiceOn && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      } else if (wtVoiceOn && wtSteps[wtCurrentStep]) {
+        speakWtStep(wtSteps[wtCurrentStep]);
+      }
+      renderWalkthroughBubble();
+    };
+
+    window.startWalkthrough = function(pageKey, opts) {
       if (typeof pageKey !== 'string' || !WALKTHROUGH_CONFIGS[pageKey]) {
         pageKey = 'getting_started';
       }
+      stopWtAutoNarrate();
+      wtAutoPlay = Boolean(opts && opts.autoPlay);
       if (pageKey === 'phishrecon') {
         const isScanning = Boolean(window.isPhishReconScanning);
         const isNotSample = typeof window.phishreconState !== 'undefined' && window.phishreconState && window.phishreconState.mode !== 'sample';
@@ -7921,7 +8019,7 @@
         bubbleEl.classList.remove('pb-wt-step-completion');
       }
 
-      const wtThemeColor = (wtCurrentPage === 'core_workflow') ? 'var(--lure-gold)' : 'var(--primary)';
+      const wtThemeColor = (wtCurrentPage === 'core_workflow') ? '#d97706' : '#0d9488';
       
       const progressPercent = Math.round(((wtCurrentStep + 1) / wtSteps.length) * 100);
       const esc = (s) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -7972,7 +8070,7 @@
               ${esc(step.text)}
             </p>
             
-            ${!isLastStep ? `
+            ${(!isLastStep && step.assistRequired) ? `
               <!-- Gate visual feedback badge -->
               <div class="pb-gate-prompt">
                 <i class="ti ti-lock" style="color: ${wtThemeColor};"></i>
@@ -7988,10 +8086,13 @@
                 <i class="ti ti-arrow-left"></i> Back
               </button>
               ${!isLastStep ? `
-                <button class="pb-wt-bubble-btn-quiet" onclick="repeatWalkthroughStep()">
-                  <i class="ti ti-refresh"></i> Repeat
+                <button class="pb-wt-bubble-btn-quiet" onclick="toggleWtAutoPlay()" title="Toggle automatic tour narration">
+                  <i class="ti ${wtAutoPlay ? 'ti-player-pause' : 'ti-player-play'}"></i> ${wtAutoPlay ? 'Pause' : 'Auto'}
                 </button>
               ` : ''}
+              <button class="pb-wt-bubble-btn-quiet" onclick="toggleWtVoice()" title="Toggle Lure voice narration">
+                <i class="ti ${wtVoiceOn ? 'ti-volume' : 'ti-volume-off'}"></i>
+              </button>
               ${(step.action && step.assistRequired && !isLastStep) ? `
                 <button class="pb-wt-bubble-btn-lure" onclick="runStepAction()">
                   <i class="ti ti-wand"></i> Let Lure do it
@@ -7999,7 +8100,7 @@
               ` : ''}
             </div>
             <div class="pb-wt-bubble-actions-right">
-              <button class="pb-wt-bubble-btn-primary pb-next-btn" onclick="nextWalkthroughStepBtn()" style="background: ${wtThemeColor};">
+              <button class="pb-wt-bubble-btn-primary pb-next-btn" onclick="nextWalkthroughStepBtn()" style="background: ${wtThemeColor}; color: #ffffff;">
                 ${isLastStep ? (wtCurrentPage === 'core_workflow' ? 'Explore Dashboard <i class="ti ti-arrow-right"></i>' : 'Finish Tour <i class="ti ti-check"></i>') : 'Next <i class="ti ti-arrow-right"></i>'}
               </button>
             </div>
@@ -8008,12 +8109,25 @@
           ${!isLastStep ? `
             <!-- Extra footer actions -->
             <div class="pb-wt-bubble-footer-actions">
-              <button class="pb-wt-bubble-btn-quiet" onclick="exitWalkthrough()">Skip Tour</button>
+              <button class="pb-wt-bubble-btn-quiet" onclick="exitWalkthrough()">Close Tour</button>
               <button class="pb-wt-bubble-btn-quiet" onclick="nextWalkthroughStepBtn()">Skip Step</button>
             </div>
           ` : ''}
         </div>
       `;
+
+      stopWtAutoNarrate();
+      if (typeof step.autoAction === 'function') {
+        setTimeout(() => { try { step.autoAction(); } catch (e) {} }, 450);
+      }
+      if (wtVoiceOn) {
+        speakWtStep(step);
+      }
+      if (wtAutoPlay && !isLastStep) {
+        wtAutoTimer = setTimeout(() => {
+          if (wtActive && wtAutoPlay) nextWalkthroughStepBtn();
+        }, 5500);
+      }
     }
 
     let _lastRenderedWtStep = -1; // Track which step renderWalkthroughStep last ran for
@@ -8290,9 +8404,11 @@
     };
 
     window.exitWalkthrough = function() {
+      stopWtAutoNarrate();
+      wtAutoPlay = false;
       const pageKey = wtCurrentPage;
       cleanupWalkthrough();
-      if (pageKey === 'phishrecon') {
+      if (pageKey === 'phishrecon' || pageKey === 'sample_debrief') {
         return;
       }
       window.location.href = '/';
