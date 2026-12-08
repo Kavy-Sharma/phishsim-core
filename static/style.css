@@ -4458,7 +4458,7 @@ body {
     -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
     border-bottom: 1px solid transparent !important;
     box-shadow: none !important;
-    transition: height 200ms var(--nav-ease), background 200ms ease, border-color 200ms ease, box-shadow 200ms ease !important;
+    transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease !important;
     box-sizing: border-box !important;
 }
 
@@ -4467,7 +4467,6 @@ body.light-theme .navbar {
 }
 
 .navbar.scrolled {
-    height: 56px !important;
     border-bottom: 1px solid var(--border-subtle) !important;
     background: rgba(9, 12, 21, 0.96) !important;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25) !important;
@@ -7232,4 +7231,46 @@ body.light-theme .app-btn-secondary:active {
     background: var(--bg-elevated) !important;
     border-color: var(--border-active) !important;
     color: var(--text-primary) !important;
+}
+
+/* ── Global Smooth Card & Section Transitions (Dashboard, Campaigns, Reports, Briefing) ── */
+@keyframes appFadeSlideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+main,
+.app-page-shell,
+.dashboard-shell,
+.briefing-page {
+    animation: appFadeSlideUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kpi-card,
+.dashboard-card,
+.campaign-card,
+.stat-box,
+.briefing-card,
+.ha-card {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.22s ease,
+                box-shadow 0.25s ease !important;
+}
+
+.kpi-card:hover,
+.dashboard-card:hover,
+.campaign-card:hover,
+.stat-box:hover,
+.briefing-card:hover {
+    transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    main, .app-page-shell, .dashboard-shell, .briefing-page {
+        animation: none !important;
+    }
+    .kpi-card, .dashboard-card, .campaign-card, .stat-box, .briefing-card, .ha-card {
+        transition: none !important;
+        transform: none !important;
+    }
 }

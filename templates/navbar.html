@@ -943,17 +943,25 @@
 (function() {
   'use strict';
 
-  // 1. Scroll Behaviour: Translucent blur after 8px scroll (no hiding)
+  // 1. Scroll Behaviour: Translucent blur with hysteresis (no height change = zero shiver)
   const navbar = document.getElementById('navbar');
+  let navScrollTicking = false;
   function handleNavScroll() {
+    navScrollTicking = false;
     if (!navbar) return;
-    if (window.scrollY > 8) {
+    const y = window.scrollY;
+    if (y > 18) {
       navbar.classList.add('scrolled');
-    } else {
+    } else if (y < 4) {
       navbar.classList.remove('scrolled');
     }
   }
-  window.addEventListener('scroll', handleNavScroll, { passive: true });
+  window.addEventListener('scroll', function() {
+    if (!navScrollTicking) {
+      navScrollTicking = true;
+      window.requestAnimationFrame(handleNavScroll);
+    }
+  }, { passive: true });
   handleNavScroll();
 
   // 2. Platform shortcut detection (⌘K on Mac, Ctrl K on Windows/Linux)
