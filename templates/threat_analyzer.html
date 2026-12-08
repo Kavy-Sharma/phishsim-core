@@ -1841,6 +1841,138 @@ body.light-theme .ta-confirm-title {
     color: #0f172a;
 }
 
+/* ════════════════════════════════════════════════════════════════
+   CREATIVE MICRO-TRANSITIONS & STAGGERED REVEALS
+   ════════════════════════════════════════════════════════════════ */
+@keyframes taRevealUp {
+    from { opacity: 0; transform: translateY(14px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes taBarGrow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+.ta-console-card {
+    transition: border-color 0.3s ease, box-shadow 0.35s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ta-console-card:focus-within {
+    border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+    box-shadow: 0 18px 46px -14px rgba(14, 165, 233, 0.2);
+}
+
+.ta-tab {
+    transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ta-tab:hover:not(.active) {
+    transform: translateY(-1px);
+    color: var(--text-primary);
+}
+
+.ta-preset-chip {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+}
+.ta-preset-chip:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px -6px rgba(14, 165, 233, 0.3);
+}
+.ta-preset-chip:active {
+    transform: translateY(0) scale(0.97);
+}
+
+.ta-analyze-btn {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, filter 0.25s ease;
+}
+.ta-analyze-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 50%, transparent 75%);
+    transform: translateX(-110%);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+.ta-analyze-btn:hover::after {
+    transform: translateX(110%);
+}
+.ta-analyze-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px -8px rgba(13, 148, 136, 0.45);
+}
+.ta-analyze-btn:active {
+    transform: scale(0.985);
+}
+
+.ta-btn-sm {
+    transition: transform 0.18s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.ta-btn-sm:hover {
+    transform: translateY(-1px);
+}
+
+.ta-cat-card {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+    animation: taRevealUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ta-cat-card:nth-child(1) { animation-delay: 0.04s; }
+.ta-cat-card:nth-child(2) { animation-delay: 0.09s; }
+.ta-cat-card:nth-child(3) { animation-delay: 0.14s; }
+.ta-cat-card:nth-child(4) { animation-delay: 0.19s; }
+.ta-cat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.18);
+}
+
+.ta-ai-verdict-quote,
+.ta-dist-panel,
+.ta-signals-panel,
+.ta-analyst-summary,
+.ta-header-card {
+    animation: taRevealUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ta-dist-panel { animation-delay: 0.12s; }
+.ta-signals-panel { animation-delay: 0.18s; }
+.ta-analyst-summary { animation-delay: 0.24s; }
+
+.ta-dist-bar-fill {
+    transform-origin: left center;
+    animation: taBarGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+.ta-hl {
+    transition: transform 0.16s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+.ta-hl:hover, .ta-hl:focus-visible {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px -2px rgba(14, 165, 233, 0.35);
+    filter: brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+@media print {
+    html, body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    .navbar, #demo-session-ribbon, .sandbox-banner, #pb-host, .site-footer, footer,
+    .ta-tabs-wrap, .ta-summary-actions, .ta-btn-sm, .ta-share-toast, #ta-input-state {
+        display: none !important;
+    }
+    .ta-page { max-width: 100% !important; padding: 0 !important; }
+    .ta-console-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; background: #ffffff !important; }
+}
+
 </style>
 
 <div class="ta-page">
@@ -2010,8 +2142,12 @@ body.light-theme .ta-confirm-title {
                 </div>
 
                 <div class="ta-summary-actions">
+                    <button class="ta-btn-sm" onclick="window.print()"><i class="ti ti-printer"></i> Export PDF</button>
                     <button class="ta-btn-sm" onclick="shareReport()"><i class="ti ti-share"></i> Share</button>
+                    <div class="ta-summary-actions">
+                    <button class="ta-btn-sm" onclick="window.print()"><i class="ti ti-printer"></i> Export PDF</button>
                     <button class="ta-btn-sm" onclick="resetToInput()"><i class="ti ti-arrow-back-up"></i> New Analysis</button>
+                </div>
                 </div>
             </div>
 
@@ -2154,7 +2290,10 @@ body.light-theme .ta-confirm-title {
                         <div class="ta-gauge-lbl">HEADER RISK SCORE</div>
                     </div>
                 </div>
-                <button class="ta-btn-sm" onclick="resetToInput()"><i class="ti ti-arrow-back-up"></i> New Analysis</button>
+                <div class="ta-summary-actions">
+                    <button class="ta-btn-sm" onclick="window.print()"><i class="ti ti-printer"></i> Export PDF</button>
+                    <button class="ta-btn-sm" onclick="resetToInput()"><i class="ti ti-arrow-back-up"></i> New Analysis</button>
+                </div>
             </div>
             
             <div class="ta-headers-grid" id="ta-headers-grid"></div>
@@ -2214,6 +2353,20 @@ function switchMode(mode) {
     document.getElementById('tab-body').classList.toggle('active', mode === 'body');
     document.getElementById('tab-headers').classList.toggle('active', mode === 'headers');
     document.getElementById('ta-terminal-label').innerHTML = 'agent@phishsim:~$ <span class="prompt-cmd">analyze --mode=' + (mode === 'body' ? 'email' : 'headers') + '</span>';
+    const inp = document.getElementById('ta-email-input');
+    const btnLbl = document.getElementById('ta-btn-label');
+    const presetsRow = document.querySelector('.ta-presets-row');
+    if (inp) {
+        inp.placeholder = mode === 'headers'
+            ? 'Paste raw SMTP email headers here (Authentication-Results, Received, From, Reply-To, Return-Path, DKIM-Signature)...'
+            : 'Paste full raw email text here — include From:, To:, Subject:, and message body...';
+    }
+    if (btnLbl) {
+        btnLbl.textContent = mode === 'headers' ? 'ANALYZE RAW HEADERS' : 'ANALYZE EMAIL EVIDENCE';
+    }
+    if (presetsRow) {
+        presetsRow.style.display = mode === 'headers' ? 'none' : '';
+    }
     resetToInput();
 }
 
@@ -2438,7 +2591,7 @@ function resetToInput() {
     document.getElementById('ta-loading-state').style.display = 'none';
     document.getElementById('ta-result-state').style.display = 'none';
     document.getElementById('ta-headers-result').style.display = 'none';
-    document.getElementById('ta-btn-label').textContent = 'ANALYZE EMAIL EVIDENCE';
+    document.getElementById('ta-btn-label').textContent = _currentMode === 'headers' ? 'ANALYZE RAW HEADERS' : 'ANALYZE EMAIL EVIDENCE';
     updateHudData();
     updateExpandedConsoleData();
 }
