@@ -211,7 +211,10 @@
                 </div>
             </div>
             <div class="demo-guide-actions">
-                <a href="/demo-login?next=/new-campaign" class="btn-demo-primary"><i class="ti ti-player-play"></i> Try Live Simulation</a>
+                <button type="button" class="btn-demo-primary" id="btn-start-lure-tour" onclick="startLureDebriefTour()">
+                    <i class="ti ti-sparkles"></i> 20s Guided Tour by Lure
+                </button>
+                <a href="/demo-login?next=/new-campaign" class="btn-demo-return"><i class="ti ti-player-play"></i> Try Live Simulation</a>
                 <a href="/campaigns" class="btn-demo-return">Your Campaigns <i class="ti ti-arrow-right"></i></a>
             </div>
         </div>
@@ -230,14 +233,14 @@
                     <span>Second-by-second click vs. report timeline</span>
                 </div>
             </a>
-            <a href="#why" class="demo-qs-card">
+            <a href="#why-it-worked" class="demo-qs-card">
                 <span class="demo-qs-num">3</span>
                 <div>
                     <strong>Clues People Missed</strong>
                     <span>AI-highlighted psychological triggers inside the email</span>
                 </div>
             </a>
-            <a href="#exposure" class="demo-qs-card">
+            <a href="#who-exposed" class="demo-qs-card">
                 <span class="demo-qs-num">4</span>
                 <div>
                     <strong>Exposure &amp; Fixes</strong>
@@ -1291,4 +1294,146 @@ document.addEventListener('DOMContentLoaded', function() {
     if (btnCopyTile) btnCopyTile.addEventListener('click', copyExecutiveSummary);
 });
 </script>
+
+{% if is_demo_preview %}
+<div class="lure-tour-card" id="lure-debrief-tour" role="dialog" aria-label="Lure Interactive Report Tour" aria-live="polite">
+    <div class="lure-tour-hdr">
+        <span class="lure-tour-badge"><span class="lure-tour-dot"></span> LURE AI GUIDE</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+            <span class="lure-tour-step" id="lure-tour-step-lbl">Stop 1 of 5</span>
+            <button type="button" class="lure-tour-close" onclick="closeLureDebriefTour()" aria-label="Close tour">&times;</button>
+        </div>
+    </div>
+    <h4 class="lure-tour-title" id="lure-tour-title"></h4>
+    <p class="lure-tour-copy" id="lure-tour-copy"></p>
+    <div class="lure-tour-progress"><div class="lure-tour-progress-fill" id="lure-tour-progress-fill" style="width:20%;"></div></div>
+    <div class="lure-tour-footer">
+        <div style="display:flex;gap:6px;">
+            <button type="button" class="lure-tour-btn" id="lure-tour-prev" onclick="stepLureTour(-1)">Back</button>
+            <button type="button" class="lure-tour-btn" id="lure-tour-action" style="display:none;"></button>
+        </div>
+        <button type="button" class="lure-tour-btn primary" id="lure-tour-next" onclick="stepLureTour(1)">Next &rarr;</button>
+    </div>
+</div>
+
+<script>
+(function() {
+    const TOUR_STOPS = [
+        {
+            target: '#verdict',
+            title: '1. The 5-Second Executive Verdict',
+            copy: 'No spreadsheet digging. You get one plain-English headline, MITRE ATT&CK tactic tags, and a 0–100 Human Risk Score any board member grasps immediately.'
+        },
+        {
+            target: '#replay',
+            title: '2. Watch the Click-vs-Report Race',
+            copy: 'Median click took 6 min, while median report took 38 min — attackers got a 32-minute head start. Hit Replay to watch the second-by-second race unfold.',
+            actionLabel: 'Play Replay',
+            onAction: () => { const b = document.getElementById('btn-replay-attack'); if (b) b.click(); }
+        },
+        {
+            target: '#why-it-worked',
+            title: '3. Why They Fell For It',
+            copy: 'Instead of guessing, our AI highlights the exact urgency traps, domain spoofs, and secrecy clauses inside the email — plus scores the lure across 5 psychological axes.',
+            actionLabel: 'Reveal Triggers',
+            onAction: () => { const cb = document.getElementById('toggle-highlights'); if (cb && !cb.checked) cb.click(); }
+        },
+        {
+            target: '#who-exposed',
+            title: '4. Pinpoint Vulnerable Teams',
+            copy: 'Finance clicked at 60% while Engineering stayed at 0%. Spot repeat clickers instantly and toggle "Anonymise" whenever sharing with leadership.'
+        },
+        {
+            target: '#remediation',
+            title: '5. Turn Insights Into Action',
+            copy: 'Reports don\'t stop breaches — action does. Schedule follow-up drills, assign targeted training, or deploy a canary decoy in one click. Ready to test your own team?'
+        }
+    ];
+
+    let _tourIdx = 0;
+    let _activeEl = null;
+
+    function clearSpotlight() {
+        if (_activeEl) {
+            _activeEl.classList.remove('lure-tour-spotlight');
+            _activeEl = null;
+        }
+    }
+
+    function renderTourStop() {
+        const stop = TOUR_STOPS[_tourIdx];
+        const card = document.getElementById('lure-debrief-tour');
+        if (!stop || !card) return;
+
+        clearSpotlight();
+        const targetEl = document.querySelector(stop.target);
+        if (targetEl) {
+            targetEl.classList.add('lure-tour-spotlight');
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            _activeEl = targetEl;
+        }
+
+        document.getElementById('lure-tour-step-lbl').textContent = `Stop ${_tourIdx + 1} of ${TOUR_STOPS.length}`;
+        document.getElementById('lure-tour-title').textContent = stop.title;
+        document.getElementById('lure-tour-copy').textContent = stop.copy;
+        document.getElementById('lure-tour-progress-fill').style.width = `${((_tourIdx + 1) / TOUR_STOPS.length) * 100}%`;
+
+        const prevBtn = document.getElementById('lure-tour-prev');
+        const nextBtn = document.getElementById('lure-tour-next');
+        const actBtn = document.getElementById('lure-tour-action');
+
+        if (prevBtn) prevBtn.style.visibility = _tourIdx === 0 ? 'hidden' : 'visible';
+        if (nextBtn) {
+            nextBtn.innerHTML = _tourIdx === TOUR_STOPS.length - 1
+                ? 'Try Live Simulation &rarr;'
+                : 'Next &rarr;';
+        }
+        if (actBtn) {
+            if (stop.actionLabel && stop.onAction) {
+                actBtn.style.display = 'inline-flex';
+                actBtn.textContent = stop.actionLabel;
+                actBtn.onclick = stop.onAction;
+            } else {
+                actBtn.style.display = 'none';
+            }
+        }
+        if (typeof window.lureSetState === 'function') {
+            window.lureSetState('active');
+        }
+    }
+
+    window.startLureDebriefTour = function() {
+        _tourIdx = 0;
+        const card = document.getElementById('lure-debrief-tour');
+        if (card) card.classList.add('is-open');
+        renderTourStop();
+    };
+
+    window.closeLureDebriefTour = function() {
+        const card = document.getElementById('lure-debrief-tour');
+        if (card) card.classList.remove('is-open');
+        clearSpotlight();
+        if (typeof window.lureSetState === 'function') window.lureSetState('idle');
+    };
+
+    window.stepLureTour = function(delta) {
+        if (_tourIdx === TOUR_STOPS.length - 1 && delta > 0) {
+            if (typeof window.lureFlashSuccess === 'function') window.lureFlashSuccess();
+            window.location.href = '/demo-login?next=/new-campaign';
+            return;
+        }
+        _tourIdx = Math.max(0, Math.min(TOUR_STOPS.length - 1, _tourIdx + delta));
+        renderTourStop();
+    };
+
+    document.addEventListener('keydown', function(e) {
+        const card = document.getElementById('lure-debrief-tour');
+        if (!card || !card.classList.contains('is-open')) return;
+        if (e.key === 'Escape') closeLureDebriefTour();
+        else if (e.key === 'ArrowRight') stepLureTour(1);
+        else if (e.key === 'ArrowLeft' && _tourIdx > 0) stepLureTour(-1);
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}
