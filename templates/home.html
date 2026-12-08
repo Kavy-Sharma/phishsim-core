@@ -3717,20 +3717,19 @@
       position: absolute;
       z-index: 2;
       width: calc(50% - 80px);
-      opacity: 0;
-      transition: opacity 0.5s ease, transform 0.5s ease;
+      opacity: 1;
+      transform: translateX(0);
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
     }
 
     .chain-card--left {
       left: 0;
       right: calc(50% + 80px);
-      transform: translateX(-24px);
     }
 
     .chain-card--right {
       right: 0;
       left: calc(50% + 80px);
-      transform: translateX(24px);
     }
 
     .chain-card[data-step="1"] {
@@ -9273,8 +9272,7 @@ ${body}
               if (card) card.classList.add('visible');
               if (node) node.style.opacity = '1';
             } else {
-              if (card) card.classList.remove('visible');
-              if (node) node.style.opacity = '0';
+              if (node) node.style.opacity = '0.55';
             }
           }
         });
@@ -9922,13 +9920,27 @@ ${body}
         }
       });
     }, {
-      threshold: 0.06,         // trigger when 6% of section enters viewport
-      rootMargin: '0px 0px -30px 0px'  // slight bottom offset for natural feel
+      threshold: 0.01,
+      rootMargin: '80px 0px 80px 0px'
     });
+
+    function revealVisibleOrAbove() {
+      const vh = window.innerHeight || 900;
+      sections.forEach(function (sec) {
+        if (sec.classList.contains('is-visible')) return;
+        const r = sec.getBoundingClientRect();
+        if (r.top <= vh + 80) {
+          sec.classList.add('is-visible');
+          observer.unobserve(sec);
+        }
+      });
+    }
 
     sections.forEach(function (sec) {
       observer.observe(sec);
     });
+    revealVisibleOrAbove();
+    window.addEventListener('scroll', revealVisibleOrAbove, { passive: true });
   })();
   </script>
 
