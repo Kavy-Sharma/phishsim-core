@@ -3189,7 +3189,7 @@ function generateFindings(state) {
         ruleOrder: 4,
         severity: 'Worth a look',
         severityRank: 2,
-        title: `${nonProd.length} subdomain${isPlural ? 's' : ''} look like non-production systems${namedStr}`,
+        title: `${nonProd.length} ${isPlural ? 'subdomains look like non-production systems' : 'subdomain looks like a non-production system'}${namedStr}`,
         why: "Staging and admin hosts are often less protected than the main site.",
         nextStep: "Confirm each is meant to be public, and retire or restrict the rest."
       });
