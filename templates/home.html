@@ -3717,19 +3717,20 @@
       position: absolute;
       z-index: 2;
       width: calc(50% - 80px);
-      opacity: 1;
-      transform: translateX(0);
-      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+      opacity: 0;
+      transition: opacity 0.5s ease, transform 0.5s ease;
     }
 
     .chain-card--left {
       left: 0;
       right: calc(50% + 80px);
+      transform: translateX(-24px);
     }
 
     .chain-card--right {
       right: 0;
       left: calc(50% + 80px);
+      transform: translateX(24px);
     }
 
     .chain-card[data-step="1"] {
@@ -9272,7 +9273,8 @@ ${body}
               if (card) card.classList.add('visible');
               if (node) node.style.opacity = '1';
             } else {
-              if (node) node.style.opacity = '0.55';
+              if (card) card.classList.remove('visible');
+              if (node) node.style.opacity = '0';
             }
           }
         });
