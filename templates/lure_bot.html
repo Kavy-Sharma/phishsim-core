@@ -3243,6 +3243,32 @@
       background: color-mix(in srgb, var(--lure-gold) 6%, rgba(15, 23, 42, 0.5)) !important;
     }
 
+    body.light-theme #pb-panel.pb-panel-maximized .pb-wt-guide-card,
+    body.light-theme #pb-inline-section .pb-wt-guide-card,
+    [data-theme="light"] #pb-panel.pb-panel-maximized .pb-wt-guide-card,
+    [data-theme="light"] #pb-inline-section .pb-wt-guide-card {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+    }
+    body.light-theme #pb-panel.pb-panel-maximized .pb-wt-guide-card:hover,
+    body.light-theme #pb-inline-section .pb-wt-guide-card:hover,
+    [data-theme="light"] #pb-panel.pb-panel-maximized .pb-wt-guide-card:hover,
+    [data-theme="light"] #pb-inline-section .pb-wt-guide-card:hover {
+      background: #f8fafc !important;
+      border-color: #0d9488 !important;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1) !important;
+    }
+    body.light-theme #pb-panel.pb-panel-maximized .pb-wt-guide-card.tier-flagship,
+    body.light-theme #pb-inline-section .pb-wt-guide-card.tier-flagship,
+    [data-theme="light"] #pb-panel.pb-panel-maximized .pb-wt-guide-card.tier-flagship,
+    [data-theme="light"] #pb-inline-section .pb-wt-guide-card.tier-flagship {
+      background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%) !important;
+      border-color: #fcd34d !important;
+      border-left-color: #d97706 !important;
+    }
+
     #pb-panel.pb-panel-maximized .pb-wt-guide-icon-wrap,
     #pb-inline-section .pb-wt-guide-icon-wrap {
       width: 44px !important;
@@ -6149,7 +6175,7 @@
     const WALKTHROUGH_CONFIGS = {
       core_workflow: [
         {
-          targetId: "campaign-form",
+          targetId: "group-campaign-name",
           title: "The Full Simulation Loop",
           assistRequired: true,
           text: "You've already seen how to configure a campaign. This time, let's follow one all the way from launch, to target reaction, to AI-generated reports and sharing results. Confirm your details and let's go!",
@@ -6176,7 +6202,7 @@
           }
         },
         {
-          targetId: "campaigns-grid",
+          targetId: "tab-pane-overview",
           title: "Tracking the Fleet",
           text: "Let's keep an eye on our new campaign! It shows up right here on your main dashboard. From here, you can track opens and clicks in real time. Let's click the email link below to check out the message inbox.",
           path: "/dashboard",
@@ -6247,19 +6273,19 @@
           }
         },
         {
-          targetId: "thank-you-card-container",
+          targetId: "verdict",
           title: "The Active Reporting Outcome",
           text: "If they spot the test and report it using our plug-in, they'll see this screen instead! This positive reinforcement helps build a strong reporting habit, turning your team into active sensors.",
-          path: "/reporting-demo"
+          path: "/reports-demo"
         },
         {
-          targetId: "wt-report-hero",
+          targetId: "verdict",
           title: "AI Campaign Report",
           text: "Here's our simulation summary! The AI constructs a comprehensive report detailing your team's Human Security Score, vulnerabilities, and targeted training tips to help you patch risk areas.",
           path: "/campaign-report/0"
         },
         {
-          targetId: "pdf-dl-btn",
+          targetId: "btn-copy-summary",
           title: "Exporting for Leadership",
           text: "You can easily export this report to share your progress with leadership or compliance officers. And that's it — you've completed the full simulation loop! Excellent job.",
           path: "/campaign-report/0",
@@ -6284,7 +6310,7 @@
           ]
         },
         {
-          targetId: "wt-report-hero-demo",
+          targetId: "verdict",
           title: "Tour Complete! 🎉",
           text: "You've completed the full PhishSim AI simulation loop. From here, your Risk Profiles update automatically as you run more campaigns — watch the Human Security Score improve as your team gets trained!",
           path: "/reports-demo"
@@ -6318,7 +6344,7 @@
           }
         },
         {
-          targetId: "campaign_name",
+          targetId: "campaign-name-input",
           title: "Framing the Context",
           assistRequired: true,
           text: "To train your team effectively, simulation campaigns need to feel realistic. Let's give our campaign a name and target domain so we can customize the email context naturally.",
@@ -6335,7 +6361,7 @@
           }
         },
         {
-          targetId: "wt-scenarios-container",
+          targetId: "selected-scenario-input",
           title: "Crafting the Angle",
           assistRequired: true,
           text: "What angle makes the most sense? Choose a scenario, like an IT alert or CEO message, and I'll generate custom email copy tailored to catch a target's attention.",
@@ -6347,7 +6373,7 @@
           }
         },
         {
-          targetId: "wt-delivery-grid",
+          targetId: "selected-delivery-mode-input",
           title: "Choosing the Path",
           assistRequired: true,
           text: "Now choose how to send it. You can run a local test, send live emails, or use Safe Send to route everything to Mailtrap so you can review drafts without sending anything to targets.",
@@ -6359,7 +6385,7 @@
           }
         },
         {
-          targetId: "consent_confirmed",
+          targetId: "auth-consent-cb",
           title: "Cast the Line",
           assistRequired: true,
           text: "Ready to start? Confirm your authorization and click create. I'll handle the rest — sending the lures and tracking employee interactions.",
@@ -6371,19 +6397,19 @@
           }
         },
         {
-          targetId: "wt-dashboard-view",
+          targetId: "dashboard-content",
           title: "Reading the Signals",
           text: "This is where your campaign data live streams. You'll see real-time open and click rates, giving you a clear picture of your team's current exposure.",
           path: "/dashboard"
         },
         {
-          targetId: "mainTrendChart",
+          targetId: "hero-trend-svg",
           title: "Charting Progress",
           text: "See the trend line here? A high initial click rate is simply a diagnostic starting point. The goal is to watch this line decline as security training builds lasting habits.",
           path: "/dashboard"
         },
         {
-          targetId: "wt-dashboard-view",
+          targetId: "dashboard-content",
           title: "Where Next?",
           text: "And we are done with the tour! You are now ready to explore. Feel free to launch a real simulation, check the Ask Lure terminal, or test our forensics tools. Happy testing!",
           path: "/dashboard"
@@ -6391,12 +6417,12 @@
       ],
       campaign_launch: [
         { targetId: "actual-terminal-wrapper", title: "Terminal Queries", text: "Welcome! Let's start with the Sandbox Terminal. This is where you can run security commands to check target domains for vulnerabilities.", path: "/" },
-        { targetId: "wt-create-campaign-btn", title: "Campaign Hub", text: "Ready to launch a drill? Let's open the Campaign Creator page.", path: "/dashboard", redirectPath: "/new-campaign" },
-        { targetId: "campaign-form", title: "Campaign Creator", text: "Use this form to configure your targets and scenario themes. Once created, all simulation metrics will stream back to your dashboard.", path: "/new-campaign" }
+        { targetId: "btn-create-campaign", title: "Campaign Hub", text: "Ready to launch a drill? Let's open the Campaign Creator page.", path: "/dashboard", redirectPath: "/new-campaign" },
+        { targetId: "group-campaign-name", title: "Campaign Creator", text: "Use this form to configure your targets and scenario themes. Once created, all simulation metrics will stream back to your dashboard.", path: "/new-campaign" }
       ],
       lure_generation: [
         { targetId: "pb-avatar", title: "Formulating Lures", text: "This is my AI Lure Generator! I can write custom, highly personalized phishing lures on the fly using the scenarios you select.", path: "/" },
-        { targetId: "campaign-form", title: "Injecting Targets", text: "To make the emails feel authentic, we can upload CSV lists of targets. This helps me customize titles and department details for context.", path: "/new-campaign" },
+        { targetId: "group-campaign-name", title: "Injecting Targets", text: "To make the emails feel authentic, we can upload CSV lists of targets. This helps me customize titles and department details for context.", path: "/new-campaign" },
         { targetId: "pricing", title: "Scaling Simulation", text: "When you're ready to deploy simulations across your company, you can choose a subscription that matches your team's size.", path: "/" }
       ],
 
@@ -6489,7 +6515,7 @@
           path: "/url-decoder"
         },
         {
-          targetId: "ud-input-body",
+          targetId: "ud-input-state",
           title: "Redirect Presets",
           assistRequired: true,
           text: "Select one of our preset samples to see how I follow multi-hop redirect chains and check URL safety reputations.",
@@ -6585,13 +6611,13 @@
       ],
       phishrecon: [
         {
-          targetId: "domain-bar",
+          targetId: "pr-command-bar",
           title: "Domain audit bar",
           text: "Enter any company domain to inspect its public security posture. PhishRecon only reads public records and never performs invasive penetration tests.",
           path: "/exposure-report"
         },
         {
-          targetId: "see-sample",
+          targetId: "pr-see-sample-btn",
           title: "Auditing a sample domain",
           assistRequired: true,
           text: "We use acme.example, a fictional company, so you can explore without spending rate limits. Click 'Let Lure do it' or run the sample to view the audit.",
@@ -6609,19 +6635,19 @@
           }
         },
         {
-          targetId: "verdict",
+          targetId: "pr-verdict-section",
           title: "The verdict headline",
           text: "This single sentence summarizes your overall exposure in plain language. The provenance line clarifies whether it was rule-based or synthesized by our local AI model.",
           path: "/exposure-report"
         },
         {
-          targetId: "exposure-score",
+          targetId: "pr-exposure-section",
           title: "Exposure score instrument",
           text: "Scores run from 0 to 100, where higher indicates greater exposure. If required checks fail to respond, we display 'Not enough data' rather than guessing a misleading number.",
           path: "/exposure-report"
         },
         {
-          targetId: "surface-map",
+          targetId: "pr-map-card",
           title: "Observed attack surface",
           text: "Concentric rings map assets outward from core infrastructure. Red diamonds highlight resolving look-alike domains whose ownership is unverified, while orange markers indicate discovered non-production subdomains.",
           path: "/exposure-report",
@@ -6634,7 +6660,7 @@
           }
         },
         {
-          targetId: "start-here",
+          targetId: "pr-start",
           title: "Prioritized next steps",
           text: "Start here ranks the most impactful remediations based on observed findings. Each recommendation includes plain explanations and the exact DNS or configuration change required.",
           path: "/exposure-report",
@@ -6646,13 +6672,13 @@
           }
         },
         {
-          targetId: "checks-ledger",
+          targetId: "pr-checks",
           title: "Security checks ledger",
           text: "The ledger details individual letter grades across six core attack vectors. A status of 'Not assessed' indicates a third-party service timed out, preserving scoring integrity.",
           path: "/exposure-report"
         },
         {
-          targetId: "evidence-accordion",
+          targetId: "pr-evidence-email-auth",
           title: "Raw evidence details",
           text: "Each accordion reveals the unmodified public records and server responses behind each check. Expanding a section displays the exact raw records as plain text.",
           path: "/exposure-report",
@@ -6666,13 +6692,13 @@
           }
         },
         {
-          targetId: "share-print",
+          targetId: "pr-sheet-actions",
           title: "Exporting and sharing",
           text: "Copy a permanent signed link to share this audit with colleagues, or generate a clean executive PDF report ready for stakeholders.",
           path: "/exposure-report"
         },
         {
-          targetId: "domain-bar",
+          targetId: "pr-command-bar",
           title: "Audit your organization",
           text: "You are ready to audit your own domain. Enter it above whenever you wish to inspect your public attack surface.",
           path: "/exposure-report"
@@ -6680,13 +6706,13 @@
       ],
       tool_exposure_report: [
         {
-          targetId: "domain-bar",
+          targetId: "pr-command-bar",
           title: "PhishRecon Exposure Audit",
           text: "Welcome to PhishRecon! This tool conducts a live forensic audit of any company's public domain exposure and attack surface.",
           path: "/exposure-report"
         },
         {
-          targetId: "see-sample",
+          targetId: "pr-see-sample-btn",
           title: "Sample Domain Analysis",
           assistRequired: true,
           text: "We explore acme.example to inspect resolving lookalikes, public CT subdomains, and TLS posture without spending rate limits.",
@@ -6699,13 +6725,13 @@
           }
         },
         {
-          targetId: "surface-map",
+          targetId: "pr-map-card",
           title: "Observed Attack Surface",
           text: "Watch the audit stream in real time. We map concentric rings representing infrastructure proximity, active lookalikes, and exposed endpoints.",
           path: "/exposure-report"
         },
         {
-          targetId: "exposure-score",
+          targetId: "pr-exposure-section",
           title: "Exposure Score & Findings",
           text: "Here is the composite exposure score, risk posture rating, and prioritized findings checklist to remediate brand spoofing risks.",
           path: "/exposure-report"
