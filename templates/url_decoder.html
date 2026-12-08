@@ -1658,6 +1658,78 @@ body.light-theme .ud-toast-notice, [data-theme="light"] .ud-toast-notice {
     color: #0F172A !important;
     box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14) !important;
 }
+
+@media (max-width: 640px) {
+    .ud-input-body {
+        padding: 1.1rem;
+    }
+    .ud-search-box {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 10px 12px;
+        gap: 10px;
+    }
+    .ud-search-icon {
+        display: none;
+    }
+    .ud-audit-btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .ud-actions-top-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+}
+
+@keyframes udRevealUp {
+    from { opacity: 0; transform: translateY(12px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ud-verdict-banner,
+.ud-journey-card,
+.ud-signal-card,
+.ud-hop-node {
+    animation: udRevealUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.ud-signal-card:hover,
+.ud-hop-node:hover,
+.ud-preset-pill:hover {
+    transform: translateY(-2px);
+}
+.ud-audit-btn {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.25s ease;
+}
+.ud-audit-btn:hover {
+    transform: translateY(-1px);
+}
+@media (prefers-reduced-motion: reduce) {
+    .ud-verdict-banner, .ud-journey-card, .ud-signal-card, .ud-hop-node {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+@media print {
+    html, body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    .navbar, #demo-session-ribbon, .sandbox-banner, #pb-host, .site-footer, footer,
+    .ud-actions-top-bar button, .ud-copy-btn, .ud-toast-notice, #ud-input-state {
+        display: none !important;
+    }
+    .ud-term-card {
+        box-shadow: none !important;
+        border-color: #cbd5e1 !important;
+        background: #ffffff !important;
+    }
+}
 </style>
 
 <div class="ud-container">
@@ -1849,7 +1921,8 @@ body.light-theme .ud-toast-notice, [data-theme="light"] .ud-toast-notice {
                 <div class="ud-inv-badge">
                     <i class="ti ti-fingerprint"></i> <span id="ud-res-inv-id">TR-000000</span>
                 </div>
-                <div style="display: flex; gap: 8px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="ud-copy-btn" onclick="window.print()"><i class="ti ti-printer"></i> Export PDF</button>
                     <button type="button" class="ud-copy-btn" onclick="copyFinalUrl()"><i class="ti ti-copy"></i> Copy Final Target</button>
                     <button type="button" class="ud-reset-action-btn" onclick="resetToInput()">
                         <i class="ti ti-rotate-clockwise"></i> New Scan
