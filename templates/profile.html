@@ -467,9 +467,9 @@
                                 <span style="font-size: 0.85rem; color: var(--text-secondary);">Pre-selected delivery mode when creating a new simulation drill.</span>
                             </div>
                             <select id="pref-delivery-mode" class="form-control" style="max-width: 260px;" onchange="savePreferencesAuto()">
-                                <option value="mailtrap" {% if user.default_delivery_mode == 'mailtrap' or not user.default_delivery_mode %}selected{% endif %}>Trial (Mailtrap Sandbox)</option>
-                                <option value="local" {% if user.default_delivery_mode == 'local' %}selected{% endif %}>Safe Send (Test Inbox)</option>
-                                <option value="smtp" {% if user.default_delivery_mode == 'smtp' %}selected{% endif %}>Live (Production SMTP)</option>
+                                <option value="mailtrap" {% if user.default_delivery_mode == 'mailtrap' or not user.default_delivery_mode %}selected{% endif %}>Sandbox Mode (Safe Inbox)</option>
+                                <option value="local" {% if user.default_delivery_mode == 'local' %}selected{% endif %}>Local Simulation Log</option>
+                                <option value="smtp" {% if user.default_delivery_mode == 'smtp' %}selected{% endif %}>Real Email (Brevo / SMTP)</option>
                             </select>
                         </div>
 
@@ -1047,7 +1047,25 @@
     gap: 1.5rem;
     padding-bottom: 1.25rem;
     border-bottom: 1px solid var(--border-subtle);
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+}
+.pref-row-item > div:first-child {
+    flex: 1;
+    min-width: 0;
+}
+.pref-row-item select.form-control {
+    width: 260px;
+    flex-shrink: 0;
+}
+@media (max-width: 640px) {
+    .pref-row-item {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+    .pref-row-item select.form-control {
+        width: 100%;
+        max-width: 100% !important;
+    }
 }
 
 /* Theme Segmented Control */
