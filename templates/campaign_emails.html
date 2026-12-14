@@ -118,16 +118,19 @@
                     <span class="safe-send-cred-val" id="safe-send-pass-masked">{{ safe_send_status.masked_pass if safe_send_status.has_password else 'None' }}</span>
                 </div>
 
-                {% if not is_demo_preview %}
-                <div class="safe-send-form">
-                    <input type="email" id="ss-input-inbox" class="safe-send-input" placeholder="Test inbox email (e.g. qa@company.com)" value="{{ safe_send_status.test_inbox }}">
-                    <input type="text" id="ss-input-user" class="safe-send-input" autocomplete="off" placeholder="{{ safe_send_status.masked_user or 'Mailtrap username' }}">
-                    <input type="password" id="ss-input-pass" class="safe-send-input" autocomplete="new-password" placeholder="{{ safe_send_status.masked_pass or 'Mailtrap password' }}">
-                    <div class="safe-send-btn-row">
-                        <button type="button" class="inbox-btn is-sm" id="btn-save-safe-send">Save</button>
-                        <button type="button" class="inbox-btn is-sm is-primary" id="btn-test-safe-send">Test connection</button>
+                {% if not is_demo_preview and not session.get('is_demo') %}
+                <details class="safe-send-details">
+                    <summary class="safe-send-summary">Configure SMTP</summary>
+                    <div class="safe-send-form">
+                        <input type="email" id="ss-input-inbox" class="safe-send-input" placeholder="Test inbox email (e.g. qa@company.com)" value="{{ safe_send_status.test_inbox }}">
+                        <input type="text" id="ss-input-user" class="safe-send-input" autocomplete="off" placeholder="{{ safe_send_status.masked_user or 'Mailtrap username' }}">
+                        <input type="password" id="ss-input-pass" class="safe-send-input" autocomplete="new-password" placeholder="{{ safe_send_status.masked_pass or 'Mailtrap password' }}">
+                        <div class="safe-send-btn-row">
+                            <button type="button" class="inbox-btn is-sm" id="btn-save-safe-send">Save</button>
+                            <button type="button" class="inbox-btn is-sm is-primary" id="btn-test-safe-send">Test connection</button>
+                        </div>
                     </div>
-                </div>
+                </details>
                 {% endif %}
             </div>
         </aside>
@@ -400,7 +403,12 @@
                 plainEl.hidden = true;
                 sourceEl.hidden = true;
                 frameWrap.classList.toggle('is-mobile-width', widthMode === 'mobile');
-                frameEl.srcdoc = showRedFlags ? e.srcdoc_redflags : e.srcdoc_default;
+                const nextKey = `${e.id || activeIdx}:${showRedFlags ? 'rf' : 'def'}:${(e.srcdoc_default || '').length}`;
+                const nextDoc = (showRedFlags ? e.srcdoc_redflags : e.srcdoc_default) || '';
+                if (frameEl.dataset.renderedKey !== nextKey) {
+                    frameEl.dataset.renderedKey = nextKey;
+                    frameEl.srcdoc = nextDoc;
+                }
             } else if (viewMode === 'plain') {
                 frameWrap.hidden = true;
                 plainEl.hidden = false;
@@ -581,7 +589,8 @@
         if (openLandingBtn && landingModal && landingFrame) {
             openLandingBtn.addEventListener('click', () => {
                 const e = emails[activeIdx];
-                landingFrame.src = (e && e.landing_preview_url) ? e.landing_preview_url : '/fake-login-demo?embed=1';
+                const rawUrl = (e && e.landing_preview_url) ? e.landing_preview_url : '/fake-login-demo?embed=1';
+                landingFrame.src = rawUrl.includes('preview=1') || rawUrl.includes('embed=1') ? rawUrl : rawUrl + (rawUrl.includes('?') ? '&' : '?') + 'preview=1';
                 landingModal.classList.add('is-open');
             });
             closeLandingBtn.addEventListener('click', () => {

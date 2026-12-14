@@ -342,6 +342,13 @@ body.light-theme .app-table-wrapper {
   .app-table thead {
     display: none !important;
   }
+  .app-table tbody[style*="display: none"],
+  .app-table tbody[style*="display:none"],
+  .app-table tr[style*="display: none"],
+  .app-table tr[style*="display:none"],
+  .app-table .hidden {
+    display: none !important;
+  }
   .app-table tbody tr {
     margin-bottom: 12px !important;
     padding: 12px 14px !important;
@@ -5029,7 +5036,26 @@ body.light-theme .ai-stream-card {
 
 .th-action, .td-action {
   text-align: right;
-  width: 80px;
+  width: auto;
+  white-space: nowrap;
+}
+
+#campaigns-table thead th,
+#campaigns-table tbody td {
+  padding: 0.75rem 0.65rem;
+}
+
+#campaigns-table .th-name {
+  min-width: 175px;
+}
+
+#campaigns-table td[data-label="Date"] {
+  white-space: nowrap;
+}
+
+[data-theme="dark"] input[type="checkbox"] {
+  color-scheme: dark;
+  accent-color: #38bdf8;
 }
 
 .td-clickable {
@@ -11863,13 +11889,51 @@ body.light-theme .lure-tour-card {
 .safe-send-cred-row {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 8px;
   font-size: 0.75rem;
   color: var(--text-secondary);
 }
+.safe-send-cred-row > span:first-child {
+  flex-shrink: 0;
+}
 .safe-send-cred-val {
   font-family: var(--font-mono);
   color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: right;
+}
+.safe-send-details {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 8px;
+}
+.safe-send-summary {
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  transition: opacity 0.16s ease;
+}
+.safe-send-summary:hover {
+  opacity: 0.85;
+}
+.safe-send-summary::after {
+  content: "▾";
+  font-size: 0.75rem;
+  transition: transform 0.2s ease;
+}
+.safe-send-details[open] .safe-send-summary {
+  margin-bottom: 8px;
+}
+.safe-send-details[open] .safe-send-summary::after {
+  transform: rotate(180deg);
 }
 
 .safe-send-form {
@@ -12234,10 +12298,11 @@ body.light-theme .lure-tour-card {
 
 .msg-sandbox-iframe {
   width: 100%;
-  min-height: 410px;
+  min-height: 500px;
   border: 0;
   display: block;
   background: white;
+  transition: opacity 0.22s ease;
 }
 
 .msg-code-view {
@@ -12493,7 +12558,18 @@ body.light-theme .lure-tour-card {
   .inbox-workspace:not(.mobile-reading) .inbox-message-pane {
     display: none;
   }
+  .inbox-kb-hint {
+    display: none;
+  }
   .inbox-workspace.mobile-reading .msg-mobile-back {
     display: inline-flex;
   }
+  .inbox-workspace.mobile-reading .inbox-message-pane {
+    animation: inboxFadeUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes inboxFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
