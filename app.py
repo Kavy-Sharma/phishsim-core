@@ -4879,9 +4879,12 @@ def bulk_user_action():
 
 
 @app.route("/api/admin/user/<int:user_id>/details", methods=["GET"])
-@admin_required
+@login_required
 def get_user_details(user_id):
     """Returns detailed user data for the side drawer: profile, plan, campaigns, and audit trail."""
+    cur_user = current_user()
+    if not cur_user or (cur_user.get("role") != "admin" and not (session.get("is_demo") and cur_user.get("id") == user_id)):
+        abort(403)
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
     try:
@@ -5956,14 +5959,13 @@ def api_campaigns_compare():
     if c1_id is None or c2_id is None:
         return jsonify({"ok": False, "error": "Two campaign IDs (c1, c2) are required for comparison"}), 400
 
+    campaigns_by_id = {}
     if session.get("is_demo") or (user and user.get("company_domain") == "demo-corp.com"):
-        demo_camps = {c["id"]: c for c in _get_demo_campaigns()}
-        c1 = demo_camps.get(c1_id)
-        c2 = demo_camps.get(c2_id)
-    else:
-        all_user_camps = {c["id"]: c for c in _fetch_user_campaigns(user)}
-        c1 = all_user_camps.get(c1_id)
-        c2 = all_user_camps.get(c2_id)
+        campaigns_by_id.update({c["id"]: c for c in _get_demo_campaigns()})
+    if user:
+        campaigns_by_id.update({c["id"]: c for c in _fetch_user_campaigns(user)})
+    c1 = campaigns_by_id.get(c1_id)
+    c2 = campaigns_by_id.get(c2_id)
 
     if not c1 or not c2:
         return jsonify({"ok": False, "error": "One or both campaigns could not be found"}), 404
@@ -8133,7 +8135,7 @@ def already_actioned():
 
 def get_certificate_data(tracking_token):
     """Fetches details of recipient, campaign, lock date, and formatted name for certificate."""
-    if str(tracking_token).lower() in ("demo", "test", "demo-cert", "psv-demo-cert-01", "psv-demo", "psv-demo-01"):
+    if str(tracking_token).lower() in ("demo", "test", "demo-cert", "psv-demo-cert-01", "psv-demo", "psv-demo-01", "demo-tour-sentinel-00000"):
         return {
             "name": "Sarah Chen",
             "date": datetime.now().strftime("%B %d, %Y"),
@@ -8301,7 +8303,7 @@ def track_click(tracking_id):
     except Exception as e:
         print(f"Error in automatic micro-training dispatch: {e}")
 
-    return render_template("fake_login.html", tracking_id=tracking_id)
+    return render_template("fake_login.html", tracking_id=tracking_id, recipient_email=sim.get("recipient_email", ""))
 
 @app.route("/fake-login-demo")
 def fake_login_demo():
@@ -8311,7 +8313,7 @@ def fake_login_demo():
     without touching the database. The ?tour=1 param is accepted but ignored —
     the route is always public and always returns demo content.
     """
-    return render_template("fake_login.html", tracking_id="demo-tour-sentinel-00000")
+    return render_template("fake_login.html", tracking_id="demo-tour-sentinel-00000", recipient_email="alex.chen@demo-corp.com")
 
 @app.route("/thank-you")
 @app.route("/reporting-demo")
