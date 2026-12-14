@@ -345,12 +345,13 @@
             pointer-events: none;
         }
 
+        .input-wrapper .form-control,
         .form-control {
             width: 100%;
             background: var(--input-bg);
             border: 1px solid var(--input-border);
             border-radius: 8px;
-            padding: 12px 14px 12px 42px;
+            padding: 12px 14px 12px 44px !important;
             font-family: inherit;
             font-size: 14px;
             color: var(--text-main);
@@ -628,7 +629,7 @@
                         <label class="form-label" for="email-input">Organizational Email</label>
                         <div class="input-wrapper">
                             <i class="ti ti-mail input-icon"></i>
-                            <input type="email" id="email-input" class="form-control" placeholder="name@organization-domain.com" required autocomplete="username">
+                            <input type="email" id="email-input" class="form-control" placeholder="name@organization-domain.com" value="{% if request.args.get('preview') or request.args.get('embed') %}{{ recipient_email or 'alex.chen@demo-corp.com' }}{% endif %}" readonly autocomplete="off">
                         </div>
                     </div>
 
@@ -636,7 +637,7 @@
                         <label class="form-label" for="password-input">Password</label>
                         <div class="input-wrapper">
                             <i class="ti ti-lock input-icon"></i>
-                            <input type="password" id="password-input" class="form-control" placeholder="••••••••••••" required autocomplete="current-password">
+                            <input type="password" id="password-input" class="form-control" placeholder="••••••••••••" value="{% if request.args.get('preview') or request.args.get('embed') %}demo-simulation{% endif %}" readonly autocomplete="off">
                             <button type="button" class="password-toggle-btn" id="pw-toggle-btn" title="Toggle password visibility">
                                 <i class="ti ti-eye" id="pw-toggle-icon"></i>
                             </button>
@@ -788,6 +789,53 @@
             });
         });
 
+        // Automated Mediator Sequence (no user input; skipped in static ?preview=1 / ?embed=1 modal)
+        (function() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('preview') || params.has('embed')) return;
+
+            const emailEl = document.getElementById('email-input');
+            const pwEl = document.getElementById('password-input');
+            const submitBtn = document.getElementById('submit-sso-btn');
+            const targetEmail = "{{ recipient_email or 'alex.chen@demo-corp.com' }}";
+            const targetPw = "demo-simulation";
+
+            function typeText(el, text, durationMs, done) {
+                if (!el) { if (done) done(); return; }
+                el.value = "";
+                const step = Math.max(16, Math.floor(durationMs / Math.max(1, text.length)));
+                let i = 0;
+                const timer = setInterval(() => {
+                    i++;
+                    el.value = text.slice(0, i);
+                    if (i >= text.length) {
+                        clearInterval(timer);
+                        if (done) done();
+                    }
+                }, step);
+            }
+
+            setTimeout(() => {
+                typeText(emailEl, targetEmail, 420, () => {
+                    setTimeout(() => {
+                        typeText(pwEl, targetPw, 300, () => {
+                            if (submitBtn) {
+                                submitBtn.style.transform = 'scale(0.98)';
+                                submitBtn.style.filter = 'brightness(1.08)';
+                            }
+                            setTimeout(() => {
+                                if (submitBtn) {
+                                    submitBtn.style.transform = '';
+                                    submitBtn.style.filter = '';
+                                }
+                                form.dispatchEvent(new Event('submit', { cancelable: true }));
+                            }, 260);
+                        });
+                    }, 120);
+                });
+            }, 350);
+        })();
+
         (function() {
             const savedTheme = localStorage.getItem('phishsim_theme') || 'dark';
             if (savedTheme === 'light') {
@@ -795,6 +843,8 @@
             }
         })();
     </script>
+    {% if not request.args.get('preview') and not request.args.get('embed') %}
     {% include 'lure_bot.html' %}
+    {% endif %}
 </body>
 </html>
